@@ -27,11 +27,15 @@
 
 | 欢迎页 | 侧栏 | 设置 |
 | :-: | :-: | :-: |
-| <img src="docs/screenshots/01-welcome.webp" width="240" alt="欢迎页" /> | <img src="docs/screenshots/02-sidebar.webp" width="240" alt="侧栏" /> | <img src="docs/screenshots/03-settings.webp" width="240" alt="设置" /> |
+| <img src="docs/screenshots/01-welcome.png" width="240" alt="欢迎页" /> | <img src="docs/screenshots/02-sidebar.png" width="240" alt="侧栏" /> | <img src="docs/screenshots/03-settings.png" width="240" alt="设置" /> |
 
 | 思考强度 | 关于本应用 | 破甲对话示例 |
 | :-: | :-: | :-: |
-| <img src="docs/screenshots/04-thinking-effort.webp" width="240" alt="思考强度" /> | <img src="docs/screenshots/05-about.webp" width="240" alt="关于本应用" /> | <img src="docs/screenshots/06-jailbreak-chat.webp" width="240" alt="破甲对话示例" /> |
+| <img src="docs/screenshots/04-thinking-effort.png" width="240" alt="思考强度" /> | <img src="docs/screenshots/05-about.png" width="240" alt="关于本应用" /> | <img src="docs/screenshots/06-jailbreak-chat.png" width="240" alt="破甲对话示例" /> |
+
+| 用量统计 | 压缩上下文 |
+| :-: | :-: |
+| <img src="docs/screenshots/07-usage-stats.png" width="240" alt="用量统计" /> | <img src="docs/screenshots/08-compact-context.png" width="240" alt="压缩上下文" /> |
 
 ## 功能
 
@@ -76,7 +80,7 @@
 | `desktop/` | Windows Electron 桌面壳（附带）；详见 [desktop/README.md](desktop/README.md) |
 | `desktop/build/` | 桌面图标资源（`icon-src.png` / `icon.ico`） |
 | `update.json` | 关于页「检查更新」读取的版本清单；发新版时更新 `versionCode` 和下载/发布链接 |
-| `docs/screenshots/` | README 使用的应用截图（WebP） |
+| `docs/screenshots/` | README 使用的应用截图（透明 PNG） |
 | `PRIVACY.md` | 隐私政策 |
 | `DISCLAIMER.md` | 免责声明 |
 | `NOTICE` | 上游与第三方署名 |

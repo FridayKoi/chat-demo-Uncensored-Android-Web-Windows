@@ -3,8 +3,7 @@
 > 本项目以 Android 端为主，Windows 桌面壳属于附带适配，可能存在未及时处理的问题。
 
 与 Android 壳同构的电脑版套壳：加载仓库根目录 `dist` 构建产物，通过**主进程 HTTP 桥**
-发送 API 请求，彻底绕开浏览器 CORS（openminds.one 这类只支持 Responses / 不开 CORS 的
-站点可直接使用）。页面通过 `dschat://app` 自定义协议加载，**不启动任何 localhost 服务**。
+发送 API 请求，彻底绕开浏览器 CORS（只支持 Responses / 不开 CORS 的第三方站点也可直接使用）。页面通过 `dschat://app` 自定义协议加载，**不启动任何 localhost 服务**。
 
 ## 首次使用
 
@@ -68,7 +67,8 @@ npm run dist
 3. 清理测试数据，截图到 `%TEMP%\dschat-desktop-selftest.png`，结果同时写到
    `%TEMP%\dschat-desktop-selftest.json`，在 stdout 打印 `[dschat-selftest] {...}`
    后自动退出。打包后的 exe 也可以这样自测
-   （`$env:DSCHAT_SELFTEST='1'` 后直接运行 `desktopelease\DS Chat 0.0.1.exe`）。
+   （`$env:DSCHAT_SELFTEST='1'` 后直接运行 `desktop
+elease\DS Chat 0.0.1.exe`）。
 
 ## 桥契约（与 Android 保持一致）
 

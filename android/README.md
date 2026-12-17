@@ -422,7 +422,7 @@
     「API 地址」上方新增「OpenAI 接口」单选：`Chat Completions`（默认）和
     `Responses（Codex）`，保存在服务商的 `openaiApi` 字段（缺省按 chat）。
     默认 Chat Completions 先请求 `/chat/completions`；如果服务端明确返回“只支持
-    Responses / 不支持 Chat Completions”（例如 openminds.one 的 `gpt-6.1-sol`，
+    Responses / 不支持 Chat Completions”（例如某些只支持 Responses 的中转服务，
     其 `/chat/completions` 返回 404 `unsupported_endpoint`），自动改用
     `基址/responses` 重发，并记住「基址 + 模型」组合，后续请求直接走
     `/responses`，不再重复 404。手动选 Responses 则所有请求和测试连接都直接走
@@ -527,7 +527,7 @@ cd android
   （例如同一份备份导入两次）会生成新的会话 id，两份都保留；附件 id 相同时复用同一份原件，
   删除任一会话仍按摘要的 `fileIds` 引用计数决定是否清理。
 - 官方导入器要求条目顺序为
-  `manifest.json → 会话 JSON → chat_session_index.json → 图片`，`trim-export.py` 已按此顺序生成。
+  `manifest.json → 会话 JSON → chat_session_index.json → 图片`，导出实现已按此顺序写入。
 - 为了侧滑手势，屏幕左侧中段 32dp × 200dp 的系统返回手势会让给 App；这个区域从边缘起手
   不会触发系统返回，而是交给页面判断是否打开侧栏。其他区域仍保留系统返回。
 - 原生网络默认只允许 HTTPS；`network_security_config.xml` 仅对 `localhost` / `127.0.0.1`
