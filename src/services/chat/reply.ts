@@ -17,19 +17,21 @@ import type {
 
 /**
  * 文件按 Files API 的 file_id（附件的 serverId）引用：图片用 image 块，其余用 document 块。
- * 发送前 streamReply 会先补齐 serverId；仍为 null 的是本地没有原件的附件，不进入请求。
+ * OpenAI 协议没有 Files API：localFiles=true 时用本地附件 id 占位，
+ * 由 openaiFiles 载入原件并转换成 image_url / 文本。
  */
-const toFileBlocks = (files: FileAttachment[]): FileBlockParam[] =>
-  files.flatMap(({ serverId, isImage }) =>
-    serverId
+const toFileBlocks = (files: FileAttachment[], localFiles: boolean): FileBlockParam[] =>
+  files.flatMap(({ id, serverId, isImage }) => {
+    const fileId = serverId ?? (localFiles ? id : null)
+    return fileId
       ? [
           {
             type: isImage ? 'image' : 'document',
-            source: { type: 'file', file_id: serverId },
+            source: { type: 'file', file_id: fileId },
           },
         ]
       : []
-  )
+  })
 
 const toReplyBlock = (block: OutputBlockStart, now: number): ReplyBlock | null => {
   switch (block.type) {
@@ -138,7 +140,7 @@ export const applyEvent = (
 
 /**
  * 回复结束：未结束的思考块以当前时间收尾。
- * 安全拒绝（stop_reason: refusal）时已下发的思考与正文不能撤回，按协议要求由客户端丢弃，只保留工具块。
+ * 拒答时保留已经下发的思考与正文，客户端不再删除内容；原始 stop_reason 由 UI 展示。
  */
 export const settleReply = (
   reply: AssistantMessage,
@@ -149,14 +151,12 @@ export const settleReply = (
   ...reply,
   status,
   error,
-  blocks: reply.blocks.flatMap((block): ReplyBlock[] => {
-    if (reply.stopReason === 'refusal' && (block.type === 'thinking' || block.type === 'text')) {
-      return []
-    }
-    return block.type === 'thinking' && block.startedAt !== undefined && block.endedAt === undefined
-      ? [{ ...block, endedAt: now }]
-      : [block]
-  }),
+  completedAt: reply.completedAt ?? now,
+  blocks: reply.blocks.map((block) =>
+    block.type === 'thinking' && block.startedAt !== undefined && block.endedAt === undefined
+      ? { ...block, endedAt: now }
+      : block
+  ),
 })
 
 /** 回复里所有文本块拼起来，用于复制与判断是否有回答 */
@@ -197,13 +197,12 @@ export const canContinueReply = (reply: AssistantMessage): boolean => {
 const isUsableReply = (message: Message): message is AssistantMessage =>
   message.role === 'assistant' &&
   (message.status === 'done' || message.status === 'stopped') &&
-  message.stopReason !== 'refusal' &&
   !message.blocks.some((block) => block.type === 'text' && block.isTemplate) &&
   getReplyText(message) !== ''
 
-/** 有文件时用内容块数组：先文件后文本，文件按 Files API 的 file_id 引用 */
-const toUserParam = ({ content, files }: UserMessage): MessageParam => {
-  const blocks = toFileBlocks(files)
+/** 有文件时用内容块数组：先文件后文本，文件按 Files API 的 file_id 或本地 id 引用 */
+const toUserParam = ({ content, files }: UserMessage, localFiles: boolean): MessageParam => {
+  const blocks = toFileBlocks(files, localFiles)
   return blocks.length === 0
     ? { role: 'user', content }
     : {
@@ -305,27 +304,18 @@ export const toRequestMessages = (
   question: UserMessage,
   prefix?: AssistantMessage,
   thinking = prefix?.thinking ?? false,
-  latestReminder?: string
+  /** OpenAI 协议：没有 serverId 的附件用本地 id 进入内容块，供 image_url/文本转换 */
+  localFiles = false
 ): MessageParam[] => {
   const messages: MessageParam[] = []
-  let previousReminder: string | undefined
-  const appendReminder = (reminder: string | undefined) => {
-    // 仅在当前分支首次出现或内容变化时插入快照；缺少快照的消息保持原有内容。
-    if (reminder && reminder !== previousReminder) {
-      messages.push({ role: 'latest_reminder', content: reminder })
-      previousReminder = reminder
-    }
-  }
   for (const [user, reply] of getContextRounds(history)) {
-    // 历史提问没有文字、附件也都没有 serverId 时，提问为空，连同回答一起省略。
-    if (!user.content && toFileBlocks(user.files).length === 0) {
+    // 历史提问没有文字、附件也都没有可引用 id 时，提问为空，连同回答一起省略。
+    if (!user.content && toFileBlocks(user.files, localFiles).length === 0) {
       continue
     }
-    appendReminder(reply.latestReminder)
-    messages.push(toUserParam(user), toAssistantParam(reply))
+    messages.push(toUserParam(user, localFiles), toAssistantParam(reply))
   }
-  appendReminder(latestReminder)
-  messages.push(toUserParam(question))
+  messages.push(toUserParam(question, localFiles))
   if (prefix?.prefix) {
     const assistant = toAssistantParam(prefix, true, thinking)
     // 没有非空白正文或有效思考时直接重发原问题，避免服务端拒绝空 Prefill。

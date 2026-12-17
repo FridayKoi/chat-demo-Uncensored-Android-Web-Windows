@@ -2,6 +2,19 @@
   position: absolute;
   inset: 0;
   display: flex;
+  opacity: 0;
+  transition: opacity 180ms ease-out;
+}
+
+.revealed {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .container {
+    opacity: 1;
+    transition: none;
+  }
 }
 
 .welcome {
@@ -16,6 +29,20 @@
   padding: 0 32px 64px;
 }
 
+.hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.whale {
+  width: 96px;
+  height: auto;
+  margin-bottom: 16px;
+  user-select: none;
+  filter: drop-shadow(0 6px 16px rgba(77, 107, 254, 0.18));
+}
+
 .greeting {
   display: flex;
   align-items: center;
@@ -26,6 +53,24 @@
   font-weight: 600;
   text-align: center;
   color: var(--dsw-alias-label-primary);
+}
+
+.apiKeyNotice {
+  flex-shrink: 0;
+  margin: 0 0 14px;
+  padding: 8px 14px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 100px;
+  background-color: transparent;
+  color: var(--dsw-alias-brand-text);
+  font: inherit;
+  font-size: 13px;
+  line-height: 18px;
+  cursor: pointer;
+
+  &:hover {
+    background-color: var(--dsw-alias-interactive-bg-hover);
+  }
 }
 
 @media (max-width: 439px) {
@@ -47,22 +92,30 @@
     justify-content: flex-end;
     max-width: none;
     margin: 0;
-    padding: 0 16px env(safe-area-inset-bottom);
+    /* 欢迎页内容很轻：用 padding 缩短可视区，鲸鱼/问候语仍在输入框上方居中；
+       长会话才用 transform，避免整页重排。 */
+    padding: 0 16px calc(max(6px, calc(var(--safe-bottom, env(safe-area-inset-bottom)) - 8px)) + var(--ime-offset, 0px));
+  }
+
+  .hero {
+    flex-shrink: 0;
+    margin: auto 0;
   }
 
   .greeting {
     flex-shrink: 0;
-    margin: auto 0;
+    margin: 0;
   }
 
   .caveat {
     flex-shrink: 0;
     width: 100%;
-    padding: 6px 0;
-    font-size: 11px;
-    line-height: 16px;
+    padding: 2px 0 0;
+    font-size: 10px;
+    line-height: 12px;
     text-align: center;
     color: var(--dsw-alias-label-tertiary);
+    opacity: 0.45;
     user-select: none;
   }
 }

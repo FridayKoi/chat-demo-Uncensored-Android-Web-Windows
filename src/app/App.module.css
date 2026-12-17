@@ -12,6 +12,44 @@
   flex-direction: column;
   flex: 1;
   min-width: 0;
+  background-color: var(--dsw-alias-bg-base);
+  transform-origin: left center;
+  transition:
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    border-radius 0.22s ease,
+    box-shadow 0.22s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .main {
+    transition: none;
+  }
+}
+
+/*
+ * DeepSeek 官方端的对话页正文/标题：浅色是 #171B23，深色是 #E2E2ED。
+ * 变量只作用在 main 上，侧栏会话标题仍保持各自接近纯黑/纯白。
+ */
+.main {
+  --dsw-alias-label-primary: rgb(23, 27, 35);
+}
+
+body[data-ds-dark-theme] .main {
+  --dsw-alias-label-primary: rgb(226, 226, 237);
+}
+
+/* 侧栏掀开时的洗色只作用在对话卡片内部，卡片圆角外仍露出页面底色，和侧栏拼成同一个轮廓。 */
+.mainWash {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  pointer-events: none;
+  background-color: rgba(255, 255, 255, 0.7);
+  will-change: opacity;
+}
+
+body[data-ds-dark-theme] .mainWash {
+  background-color: rgba(41, 41, 41, 0.53);
 }
 
 .content {
@@ -53,16 +91,21 @@
 }
 
 @media not all and (min-width: 768px) {
+  /*
+   * 键盘弹出由原生 imePadding 调整 WebView 高度，页面不再自己监听 visualViewport：
+   * 两边同时改高度会在输入法动画里出现二次回弹。
+   * dvh 跟随 WebView 的实时高度；CSS zoom 会把长度放大，所以除以缩放系数。
+   */
   .frame {
     position: fixed;
-    top: var(--app-viewport-top, 0px);
-    bottom: auto;
-    height: var(--app-viewport-height, 100dvh);
+    inset: 0;
+    --app-viewport-height: calc(100dvh / var(--ui-zoom, 1));
+    height: var(--app-viewport-height);
   }
 
   @supports not (height: 100dvh) {
     .frame {
-      --app-viewport-height: 100vh;
+      --app-viewport-height: calc(100vh / var(--ui-zoom, 1));
     }
   }
 }

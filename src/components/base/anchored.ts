@@ -49,17 +49,38 @@ export type AnchoredOptions = {
   measureKey?: unknown
 }
 
-const clampLeft = (left: number, width: number) =>
-  Math.max(VIEWPORT_PADDING, Math.min(left, window.innerWidth - width - VIEWPORT_PADDING))
+type AnchorRect = Pick<DOMRect, 'left' | 'right' | 'width'>
 
-const alignLeft = (anchor: DOMRect, width: number, align: Align, alignOffset: number) => {
+const clampLeft = (left: number, width: number, viewportWidth: number) =>
+  Math.max(VIEWPORT_PADDING, Math.min(left, viewportWidth - width - VIEWPORT_PADDING))
+
+const alignLeft = (
+  anchor: AnchorRect,
+  width: number,
+  align: Align,
+  alignOffset: number,
+  viewportWidth: number
+) => {
   if (align === 'center') {
-    return clampLeft(anchor.left + anchor.width / 2 - width / 2 + alignOffset, width)
+    return clampLeft(
+      anchor.left + anchor.width / 2 - width / 2 + alignOffset,
+      width,
+      viewportWidth
+    )
   }
   if (align === 'end') {
     return Math.max(VIEWPORT_PADDING, anchor.right - width + alignOffset)
   }
-  return clampLeft(anchor.left + alignOffset, width)
+  return clampLeft(anchor.left + alignOffset, width, viewportWidth)
+}
+
+/** CSS zoom 会把视觉坐标放大；anchor 的 DOMRect 和视口尺寸都要先除以 zoom 再用于 fixed 定位。 */
+const getZoom = (): number => {
+  const value =
+    typeof document === 'undefined'
+      ? 1
+      : Number.parseFloat(getComputedStyle(document.documentElement).zoom)
+  return Number.isFinite(value) && value > 0 ? value : 1
 }
 
 /** 只有一侧放得下时用那一侧；两侧都放得下用优先侧；都放不下时退到空间更大的一侧 */
@@ -128,16 +149,32 @@ export const useAnchoredPosition = <T extends HTMLElement, F extends HTMLElement
     if (!anchor || !floating) {
       return
     }
-    const rect = anchor.getBoundingClientRect()
+    const zoom = getZoom()
+    const visual = anchor.getBoundingClientRect()
+    const rect = {
+      top: visual.top / zoom,
+      bottom: visual.bottom / zoom,
+      left: visual.left / zoom,
+      right: visual.right / zoom,
+      width: visual.width / zoom,
+      height: visual.height / zoom,
+    }
+    const viewportWidth = window.innerWidth / zoom
+    const viewportHeight = window.innerHeight / zoom
     const spaceAbove = rect.top - offset - VIEWPORT_PADDING
-    const spaceBelow = window.innerHeight - rect.bottom - offset - VIEWPORT_PADDING
+    const spaceBelow = viewportHeight - rect.bottom - offset - VIEWPORT_PADDING
 
     if (maxHeight === undefined) {
       const { width, height } = floating.getBoundingClientRect()
-      const resolved = resolveSide(spaceAbove, spaceBelow, side, height)
+      const floatingWidth = width / zoom
+      const floatingHeight = height / zoom
+      const resolved = resolveSide(spaceAbove, spaceBelow, side, floatingHeight)
       applyPosition({
-        top: resolved === 'top' ? rect.top - offset - height : rect.bottom + offset,
-        left: alignLeft(rect, width, align, alignOffset),
+        top:
+          resolved === 'top'
+            ? rect.top - offset - floatingHeight
+            : rect.bottom + offset,
+        left: alignLeft(rect, floatingWidth, align, alignOffset, viewportWidth),
       })
       return
     }
@@ -151,7 +188,7 @@ export const useAnchoredPosition = <T extends HTMLElement, F extends HTMLElement
         resolved === 'top'
           ? Math.max(VIEWPORT_PADDING, rect.top - offset - height)
           : rect.bottom + offset,
-      right: Math.max(VIEWPORT_PADDING, window.innerWidth - rect.right),
+      right: Math.max(VIEWPORT_PADDING, viewportWidth - rect.right),
       maxHeight: height,
     })
   }, [align, alignOffset, applyPosition, floatingRef, getAnchor, maxHeight, minSpace, offset, side])

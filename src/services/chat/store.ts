@@ -1,8 +1,12 @@
 import { create } from 'zustand'
+import { translate } from '../../i18n/index.js'
 import { getAbortReason, throwIfAborted } from '../../utils/abort.js'
 import { createId } from '../../utils/id.js'
 import { ApiError, streamMessage } from '../api/client.js'
-import type { ChatModel, CreateMessageRequest } from '../api/types.js'
+import { searchContextFor, searchWithDeepSeek, shouldSearchQuery } from '../api/search.js'
+import { buildCompactionTranscript, getCompactionPlan, applyCompaction } from './compaction.js'
+import { buildOpenAIFilePayloads } from './openaiFiles.js'
+import type { CreateMessageRequest, MessageStreamEvent, MessageUsage } from '../api/types.js'
 import { extractFileIds, getFileErrorCode, isRetryableApiError } from '../api/errors.js'
 import {
   cancelUpload,
@@ -11,7 +15,15 @@ import {
   uploadAttachment,
   useUploads,
 } from '../attachments.js'
-import { useSettings } from '../settings.js'
+import {
+  useSettings,
+  getDeepSeekProvider,
+  getSystemPromptContent,
+  isOpenAIProtocol,
+  modelForProvider,
+  providerForSession,
+  type Provider,
+} from '../settings.js'
 import { appendBranch, getVisibleMessages, normalizeSession, selectVersion } from './branches.js'
 import * as db from './db.js'
 import {
@@ -21,7 +33,6 @@ import {
   getDraft,
   prepareDraftMessage,
 } from './drafts.js'
-import { createLatestReminder } from './latestReminder.js'
 import {
   applyEvent,
   canContinueReply,
@@ -36,17 +47,14 @@ import {
   type Message,
   type Session,
   type SessionSummary,
+  type SessionCompaction,
   type UserMessage,
 } from './types.js'
 
-/** deepseek-flash 同时支持深度思考与图片输入 */
-const MODEL: ChatModel = 'deepseek-flash'
-/** 所有生成请求统一携带的助手身份说明 */
-const SYSTEM_PROMPT = '该助手为DeepSeek，由深度求索公司创造。'
+/** 未设置自定义系统提示词时使用的助手身份说明 */
+const SYSTEM_PROMPT = '你是DeepSeek，由深度求索公司创造的AI'
 /** 保留最近打开的详情；当前会话、生成中及尚未成功保存的会话不淘汰。 */
 const SESSION_CACHE_LIMIT = 5
-/** 安全审核固定开启，所有请求都走扩展模式 */
-const SAFETY_CHECK = { level: 'high' } as const
 /** 服务端判定 file_id 失效后，重新补传并重发的最多次数（不含首次请求） */
 const FILE_RETRY_LIMIT = 2
 /** 退避基数，第 n 次重试等待 2^n 倍；连续失败达到上限就放弃，把原始报错展示出来 */
@@ -61,6 +69,35 @@ const serverTools = (search: boolean): CreateMessageRequest['tools'] => {
     tools.push({ type: 'deepseek_web_search', name: 'deepseek_web_search' })
   }
   return tools
+}
+
+/** 搜索预取失败时补一个可展示的失败块，主回答仍继续。 */
+const failedSearchEvents = (query: string): MessageStreamEvent[] => {
+  const toolUseId = 'srvtoolu_local_search_failed'
+  return [
+    {
+      type: 'content_block_start',
+      index: 1000,
+      content_block: {
+        type: 'server_tool_use',
+        id: toolUseId,
+        name: 'deepseek_web_search',
+        input: { action: 'search', queries: [query] },
+        caller: { type: 'direct' },
+        kind: 'search',
+      },
+    },
+    {
+      type: 'content_block_start',
+      index: 1001,
+      content_block: {
+        type: 'web_search_tool_result',
+        tool_use_id: toolUseId,
+        content: [{ type: 'web_search_tool_result_error', error_code: 'unavailable' }],
+        kind: 'search',
+      },
+    },
+  ]
 }
 
 /** 允许自动补标题的请求；手动重命名后取消本轮标题写入，包含主动清空标题的情况。 */
@@ -96,8 +133,23 @@ export const useChatStore = create<ChatState>(() => ({
 
 const { getState: get, setState: set } = useChatStore
 
+/**
+ * `pinned` 在旧会话/导入会话里可能是 undefined，新会话也可能还没写入这个字段。
+ * 不能直接比较原始值：undefined 和 false 都属于“未置顶”，否则排序比较器
+ * 会出现 cmp(a,b)=1 且 cmp(b,a)=1 的矛盾，整张列表的顺序被打乱。
+ */
 const sortSessions = (sessions: SessionSummary[]) =>
-  [...sessions].sort((a, b) => b.updatedAt - a.updatedAt)
+  [...sessions].sort((a, b) => {
+    const pinRank = (session: SessionSummary) => (session.pinned === true ? 1 : 0)
+    const byPin = pinRank(b) - pinRank(a)
+    if (byPin !== 0) {
+      return byPin
+    }
+    // 导入数据可能有解析失败的时间；把它当作最旧，避免 NaN 让比较器失效。
+    const time = (session: SessionSummary) =>
+      Number.isFinite(session.updatedAt) ? session.updatedAt : 0
+    return time(b) - time(a)
+  })
 
 const getSession = (id: string) => {
   const cache = get().sessionCache
@@ -109,8 +161,14 @@ const getStreamController = (id: string) => {
   return Object.hasOwn(streams, id) ? streams[id] : undefined
 }
 
+/** 列表摘要用到的字段都要比较；漏掉 pinned/systemPromptId 时，已加载会话的置顶不会更新侧栏 */
 const sameSummary = (a: SessionSummary, b: SessionSummary) =>
-  a.title === b.title && a.createdAt === b.createdAt && a.updatedAt === b.updatedAt
+  a.title === b.title &&
+  a.createdAt === b.createdAt &&
+  a.updatedAt === b.updatedAt &&
+  a.pinned === b.pinned &&
+  a.archived === b.archived &&
+  a.systemPromptId === b.systemPromptId
 
 const sessionAccess = new Map<string, number>()
 const unsavedSessions = new Set<string>()
@@ -261,19 +319,43 @@ export const bindChatPersistence = () => {
 }
 
 /** 按当前开关创建回复：深度思考对应 thinking，智能搜索控制 deepseek_web_search。 */
-const createReply = (): AssistantMessage => {
+const createReply = (session?: Session): AssistantMessage => {
   const { thinking, search } = useSettings.getState()
+  const provider = providerForSession(session)
   return {
     id: createId(),
     role: 'assistant',
     createdAt: Date.now(),
-    model: MODEL,
+    model: modelForProvider(provider),
     thinking,
     search,
     prefix: true,
     status: 'pending',
     blocks: [],
+    usageProtocol: provider?.protocol ?? 'anthropic',
+    contextWindow: provider?.contextWindow,
   }
+}
+
+/** 旧会话没有 providerId 时，按最后一条回复的模型推断它原本用的服务商，避免以后跟着全局切换。 */
+const inferSessionProvider = (session: Session): Session => {
+  if (session.providerId !== undefined) {
+    return session
+  }
+  const lastAssistant = [...session.messages]
+    .reverse()
+    .find(
+      (message): message is AssistantMessage =>
+        message.role === 'assistant' && Boolean(message.model)
+    )
+  const lastModel = lastAssistant?.model
+  if (!lastModel) {
+    return session
+  }
+  const provider = useSettings
+    .getState()
+    .providers.find((item) => modelForProvider(item) === lastModel)
+  return provider ? { ...session, providerId: provider.id } : session
 }
 
 /** 仍在生成中的回复（页面关闭或导出时未结束）按「已停止」处理 */
@@ -350,7 +432,7 @@ const ensureSessionLoaded = (id: string): Promise<void> => {
       if (!stored) {
         throw new Error(`Session ${id} is missing from local storage`)
       }
-      const settled = settleInterrupted(normalizeSession(stored))
+      const settled = inferSessionProvider(settleInterrupted(normalizeSession(stored)))
       // 读取期间可能已在列表重命名，保留最新元数据，不能让旧读取覆盖它。
       const session = sameSummary(settled, summary) ? settled : { ...settled, ...summary }
       touchSession(id)
@@ -447,6 +529,51 @@ export const replaceHistory = async (write: () => Promise<void>): Promise<number
   }
 }
 
+/**
+ * 追加历史对话：新会话并入现有记录，当前会话、草稿和缓存保留。
+ * 导入期间停止生成并禁止修改会话；失败时只清理暂存，现有数据不变。
+ */
+export const appendHistory = async (write: () => Promise<void>): Promise<number> => {
+  if (get().importingHistory) {
+    throw new Error('History import is already in progress')
+  }
+  set({ importingHistory: true })
+  try {
+    for (const controller of Object.values(get().streaming)) {
+      controller.abort()
+    }
+    // 已开始的单条删除先同步到内存，避免本次导入失败后列表残留已被删除的记录。
+    await Promise.all(deletionTasks)
+    await waitForIdle()
+    await db.clearStaging()
+    let result: { summaries: SessionSummary[]; imported: number }
+    try {
+      await write()
+      result = await db.commitStagingAppend()
+    } catch (error) {
+      await db.clearStaging().catch(db.reportStorageError('clear unfinished history import'))
+      throw error
+    }
+    // 只替换列表，保留当前会话缓存、草稿和正在查看的位置。
+    set({
+      ready: true,
+      initError: false,
+      sessions: sortSessions(result.summaries),
+    })
+    trimSessionCache()
+    return result.imported
+  } finally {
+    set({ importingHistory: false })
+    retrySaveSessions()
+    const { activeId, ready } = get()
+    if (activeId !== null) {
+      void ensureSessionLoaded(activeId)
+    } else if (!ready) {
+      void initChat()
+    }
+  }
+}
+
 export const newChat = () => {
   if (!get().importingHistory) {
     set({ activeId: null })
@@ -461,6 +588,43 @@ export const selectSession = (id: string) => {
     void ensureSessionLoaded(id)
     trimSessionCache()
   }
+}
+
+/** 置顶 / 取消置顶：已加载会话走内存更新，未加载的直接改数据库记录。 */
+export const pinSession = (id: string, pinned: boolean) => {
+  if (get().importingHistory || deletingSessions.has(id)) {
+    return
+  }
+  if (getSession(id)) {
+    updateSession(id, (session) => ({ ...session, pinned }))
+    persist(id)
+  } else {
+    set((state) => ({
+      sessions: sortSessions(
+        state.sessions.map((session) => (session.id === id ? { ...session, pinned } : session))
+      ),
+    }))
+    void db.setSessionPinned(id, pinned).catch(db.reportStorageError('pin session'))
+  }
+}
+
+/** 归档 / 恢复：已加载会话走内存更新，未加载的直接改数据库记录。归档不删除消息和附件。 */
+export const archiveSession = (id: string, archived: boolean): boolean => {
+  if (get().importingHistory || deletingSessions.has(id)) {
+    return false
+  }
+  if (getSession(id)) {
+    updateSession(id, (session) => ({ ...session, archived }))
+    persist(id)
+  } else {
+    set((state) => ({
+      sessions: sortSessions(
+        state.sessions.map((session) => (session.id === id ? { ...session, archived } : session))
+      ),
+    }))
+    void db.setSessionArchived(id, archived).catch(db.reportStorageError('archive session'))
+  }
+  return true
 }
 
 export const renameSession = (id: string, title: string) => {
@@ -481,6 +645,201 @@ export const renameSession = (id: string, title: string) => {
       ),
     }))
     void db.renameSession(id, title).catch(db.reportStorageError('rename session'))
+  }
+}
+
+/**
+ * 手动压缩当前会话上下文：把较早的对话总结成摘要，保留最近 N 轮。
+ * 原始消息不删除；后续请求只在 system prompt 里带摘要 + 截止点之后的消息。
+ */
+export const compactSession = async (sessionId: string): Promise<void> => {
+  if (get().importingHistory || deletingSessions.has(sessionId) || getStreamController(sessionId)) {
+    throw new Error('当前会话正在生成或导入，暂时不能压缩')
+  }
+  const session = getSession(sessionId)
+  if (!session) {
+    throw new Error('会话不存在')
+  }
+  const plan = getCompactionPlan(session)
+  if (!plan) {
+    throw new Error('对话轮次太少，暂时不需要压缩')
+  }
+  const visible = getVisibleMessages(session)
+  const cutoff = visible.findIndex((message) => message.id === plan.cutoffMessageId)
+  if (cutoff < 0) {
+    throw new Error('找不到压缩截止点')
+  }
+  const transcript = buildCompactionTranscript(
+    visible.slice(0, cutoff + 1),
+    session.compaction?.summary
+  )
+  if (!transcript.trim()) {
+    throw new Error('没有可压缩的文字内容')
+  }
+  const provider = providerForSession(session)
+  if (!provider?.apiKey.trim()) {
+    throw new Error('当前服务商没有配置 API Key')
+  }
+
+  const controller = new AbortController()
+  let summary = ''
+  let usage: MessageUsage | undefined
+  const body: CreateMessageRequest = {
+    model: modelForProvider(provider),
+    system:
+      '你是一个上下文压缩器。请把用户提供的对话历史压缩成一段可供后续对话继续使用的摘要。' +
+      '必须保留：用户明确的要求与偏好、已确认的事实、重要的数据/代码/链接、未完成的任务和结论；' +
+      '删除寒暄、重复表述和无关细节。不要编造，不要评价，直接输出摘要正文，控制在 800 字以内。',
+    messages: [{ role: 'user', content: transcript }],
+    thinking: { type: 'disabled' },
+    // 与正常请求一致带上 read_url，避免个别端点拒绝空 tools 数组。
+    tools: serverTools(false),
+  }
+  for await (const event of streamMessage(provider.apiKey, body, controller.signal, provider)) {
+    if (event.type === 'content_block_start' && event.content_block.type === 'text') {
+      summary += event.content_block.text
+    } else if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') {
+      summary += event.delta.text
+    } else if (event.type === 'message_delta' && event.usage) {
+      usage = event.usage
+    }
+  }
+  summary = summary.trim()
+  if (!summary) {
+    throw new Error('摘要为空，压缩失败')
+  }
+  const compaction: SessionCompaction = {
+    summary,
+    beforeMessageId: plan.cutoffMessageId,
+    createdAt: Date.now(),
+    model: modelForProvider(provider),
+    protocol: provider.protocol,
+    usage,
+  }
+  updateSession(sessionId, (current) => ({
+    ...current,
+    compaction,
+    // 摘要请求的用量独立记账；撤销压缩也不会抹掉已经消耗的 token。
+    extraUsage: usage
+      ? [
+          ...(current.extraUsage ?? []),
+          {
+            kind: 'compaction' as const,
+            usage,
+            protocol: provider.protocol,
+            createdAt: compaction.createdAt,
+          },
+        ]
+      : current.extraUsage,
+    updatedAt: Date.now(),
+  }))
+  persist(sessionId)
+}
+
+/** 撤销手动压缩，恢复发送完整历史。 */
+export const clearSessionCompaction = (sessionId: string) => {
+  const session = getSession(sessionId)
+  if (!session?.compaction) {
+    return
+  }
+  updateSession(sessionId, (current) => {
+    const next = { ...current, updatedAt: Date.now() }
+    delete next.compaction
+    return next
+  })
+  persist(sessionId)
+}
+
+/**
+ * 从一条 AI 回复处 fork：复制当前分支到该回复为止，生成一个独立的新会话并打开。
+ * 原会话保持不变；附件沿用同一批本地文件 id，删除任一会话时 db 会检查引用计数。
+ */
+export const forkSession = (sessionId: string, messageId: string): string | null => {
+  if (get().importingHistory || deletingSessions.has(sessionId) || getStreamController(sessionId)) {
+    return null
+  }
+  const session = getSession(sessionId)
+  if (!session) {
+    return null
+  }
+  const path = getVisibleMessages(session)
+  const index = path.findIndex((message) => message.id === messageId)
+  if (index < 0 || path[index].role !== 'assistant') {
+    return null
+  }
+  const source = path.slice(0, index + 1)
+  const ids = source.map(() => createId())
+  const messages: Message[] = source.map((message, sourceIndex) => ({
+    ...message,
+    id: ids[sourceIndex],
+    parentId: sourceIndex === 0 ? null : ids[sourceIndex - 1],
+    selectedChildId: sourceIndex < ids.length - 1 ? ids[sourceIndex + 1] : undefined,
+  }))
+  const baseTitle = session.title.trim()
+  const now = Date.now()
+  const next: Session = {
+    id: createId(),
+    title: baseTitle ? `${baseTitle} · ${translate('branchSuffix')}` : translate('branchChat'),
+    createdAt: now,
+    updatedAt: now,
+    systemPromptId: session.systemPromptId,
+    providerId: session.providerId,
+    thinkingEffort: session.thinkingEffort,
+    messages,
+    rootMessageId: ids[0] ?? null,
+  }
+  const summary = toSessionSummary(next)
+  set((state) => ({
+    sessions: sortSessions([summary, ...state.sessions]),
+    sessionCache: { ...state.sessionCache, [next.id]: next },
+    activeId: next.id,
+  }))
+  void db.saveSession(next).catch(db.reportStorageError('save forked session'))
+  return next.id
+}
+
+/** 设置本对话使用的服务商；只影响这个会话的后续请求。 */
+export const setSessionProvider = (id: string, providerId: string) => {
+  if (get().importingHistory || deletingSessions.has(id)) {
+    return
+  }
+  if (!getSession(id)) {
+    return
+  }
+  updateSession(id, (session) => ({ ...session, providerId }))
+  persist(id)
+}
+
+/** 设置本对话使用的思考强度；只影响这个会话的后续请求。 */
+export const setSessionThinkingEffort = (
+  id: string,
+  thinkingEffort: NonNullable<Session['thinkingEffort']>
+) => {
+  if (get().importingHistory || deletingSessions.has(id)) {
+    return
+  }
+  if (!getSession(id)) {
+    return
+  }
+  updateSession(id, (session) => ({ ...session, thinkingEffort }))
+  persist(id)
+}
+
+/** 设置本对话覆盖使用的系统提示词；null 表示跟随全局默认。 */
+export const setSessionSystemPrompt = (id: string, promptId: string | null) => {
+  if (get().importingHistory || deletingSessions.has(id)) {
+    return
+  }
+  if (getSession(id)) {
+    updateSession(id, (session) => ({ ...session, systemPromptId: promptId }))
+    persist(id)
+  } else {
+    set((state) => ({
+      sessions: state.sessions.map((session) =>
+        session.id === id ? { ...session, systemPromptId: promptId } : session
+      ),
+    }))
+    void db.setSessionSystemPrompt(id, promptId).catch(db.reportStorageError('set session prompt'))
   }
 }
 
@@ -556,7 +915,15 @@ export const sendMessage = (targetSessionId: string | null) => {
   if (get().importingHistory || !get().ready) {
     return false
   }
-  const prepared = prepareDraftMessage(getDraft(targetSessionId), useUploads.getState().tasks)
+  const targetProvider =
+    targetSessionId !== null
+      ? providerForSession(getSession(targetSessionId))
+      : providerForSession({ providerId: getDraft(null).providerId })
+  const prepared = prepareDraftMessage(
+    getDraft(targetSessionId),
+    useUploads.getState().tasks,
+    targetProvider?.protocol ?? 'anthropic'
+  )
   if (!prepared) {
     return false
   }
@@ -575,6 +942,10 @@ export const sendMessage = (targetSessionId: string | null) => {
       title: '',
       createdAt: now,
       updatedAt: now,
+      // 新对话可以在发送前先选提示词/模型/思考强度；草稿在创建会话时转成会话级覆盖。
+      systemPromptId: getDraft(null).systemPromptId ?? null,
+      providerId: getDraft(null).providerId ?? useSettings.getState().activeProviderId ?? null,
+      thinkingEffort: getDraft(null).thinkingEffort ?? useSettings.getState().thinkingEffort,
       messages: [],
       rootMessageId: null,
     }
@@ -607,7 +978,7 @@ export const sendMessage = (targetSessionId: string | null) => {
     })),
     createdAt: now,
   }
-  const reply = createReply()
+  const reply = createReply(current)
   updateSession(sessionId, (session) => ({
     ...appendBranch(session, history.at(-1)?.id ?? null, [question, reply]),
     updatedAt: now,
@@ -641,7 +1012,7 @@ export const regenerateReply = (sessionId: string, messageId?: string) => {
     return
   }
   const history = path.slice(0, index - 1)
-  const reply = createReply()
+  const reply = createReply(session)
   updateSession(sessionId, (s) => ({
     ...appendBranch(s, question.id, [reply]),
     updatedAt: Date.now(),
@@ -673,7 +1044,7 @@ export const editMessage = (sessionId: string, messageId: string, content: strin
     files: previous.files,
     createdAt: Date.now(),
   }
-  const reply = createReply()
+  const reply = createReply(session)
   updateSession(sessionId, (s) => ({
     ...appendBranch(s, path[index - 1]?.id ?? null, [question, reply]),
     updatedAt: Date.now(),
@@ -715,16 +1086,25 @@ export const continueReply = (sessionId: string, messageId: string) => {
     return
   }
   const { thinking, search } = useSettings.getState()
+  const provider = providerForSession(session)
   const reply: AssistantMessage = {
     ...previous,
-    // 未记录请求配置的回复，续写时使用默认模型和当前开关。
-    model: previous.model ?? MODEL,
+    // 未记录请求配置的回复，续写时使用本会话服务商的默认模型和当前开关。
+    model: previous.model ?? modelForProvider(provider),
     thinking: previous.thinking ?? thinking,
     search: previous.search ?? search,
     status: 'pending',
     stopReason: undefined,
     stopDetails: undefined,
     error: undefined,
+    // 续写是一次新的生成：重置计时与上一段用量，避免 TPS/首 token 沿用旧值。
+    usage: undefined,
+    usageProtocol: provider?.protocol ?? previous.usageProtocol,
+    contextWindow: provider?.contextWindow ?? previous.contextWindow,
+    firstTokenAt: undefined,
+    completedAt: undefined,
+    searchUsage: undefined,
+    searchUsageProtocol: undefined,
   }
   updateReply(sessionId, reply)
   updateSession(sessionId, (s) => ({ ...s, updatedAt: Date.now() }))
@@ -828,12 +1208,25 @@ const refreshRequest = (sessionId: string, request: Request): Request => {
  * - 历史轮次（仅进入上下文的）中没有 serverId 的附件，多为导入的图片：从最新的消息往前逐张补传，
  *   失败静默跳过，该附件不进入本次请求，下次发送时再试。
  */
-const prepareFiles = async (sessionId: string, request: Request, signal: AbortSignal) => {
+const prepareFiles = async (
+  sessionId: string,
+  request: Request,
+  signal: AbortSignal,
+  provider?: Provider
+) => {
   const epoch = historyEpoch
   // 服务端判定 file_id 失效时会清掉会话里的 serverId，先用最新消息替换请求快照，
   // 否则快照里仍是旧 id，补传会直接复用它。
   request = refreshRequest(sessionId, request)
-  const apiKey = useSettings.getState().apiKey ?? ''
+  // OpenAI 家族协议没有 Files API：附件由本地原件在请求前编码，不需要补传。
+  if (provider && isOpenAIProtocol(provider.protocol)) {
+    return {
+      history: request.history,
+      question: request.question,
+      prefix: request.prefix,
+    }
+  }
+  const apiKey = provider?.apiKey.trim() || useSettings.getState().apiKey || ''
   const serverIds = new Map<string, string>()
   // 停止生成立即生效；上传本身不取消（输入框与其他消息可能共用同一任务），完成后照常写回 serverId
   const aborted = new Promise<never>((_, reject) => {
@@ -1005,38 +1398,110 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
       let preparing = true
       let receivedContent = false
       try {
-        const prepared = await prepareFiles(sessionId, request, controller.signal)
+        const sessionForRequest = getSession(sessionId)
+        const provider = providerForSession(sessionForRequest)
+        const prepared = await prepareFiles(sessionId, request, controller.signal, provider)
         preparing = false
-        // 附件就绪后获取本轮信息；续写沿用原回答快照，重新生成的快照独立保存。
-        const latestReminder = prepared.prefix
-          ? prepared.prefix.latestReminder
-          : createLatestReminder(useSettings.getState())
-        reply = { ...reply, latestReminder }
-        updateReply(sessionId, reply)
-        persist(sessionId)
+        const systemPromptId = sessionForRequest?.systemPromptId ?? null
+        const effort = sessionForRequest?.thinkingEffort ?? useSettings.getState().thinkingEffort
+        const openAI = isOpenAIProtocol(provider?.protocol ?? 'anthropic')
+        // 手动压缩：截止点之后的消息按原文发送，更早的历史用摘要替代。
+        const compacted = applyCompaction(prepared.history, sessionForRequest?.compaction)
         const messages = toRequestMessages(
-          prepared.history,
+          compacted.history,
           prepared.question,
           prepared.prefix,
           initial.thinking ?? false,
-          latestReminder
+          openAI
         )
+        const baseSystem = getSystemPromptContent(systemPromptId).trim() || SYSTEM_PROMPT
+        let system = compacted.summary
+          ? `${baseSystem}\n\n以下是本次对话早前内容的压缩摘要，请在后续回答中继续遵守其中的事实与约定：\n${compacted.summary}`
+          : baseSystem
+        let searchPrelude: MessageStreamEvent[] = []
+        const searchEnabled = initial.search ?? false
+        const searchQuery = prepared.question.content.trim()
+        // 智能搜索按需生效：本地先过掉闲聊、图片评价、写作/代码等，
+        // 只有明确依赖外部实时信息时才把搜索工具交给模型或做搜索预取。
+        const searchRequested = searchEnabled && shouldSearchQuery(searchQuery)
+        // OpenAI 兼容端点不会执行 DeepSeek 的 deepseek_web_search 服务端工具；
+        // 先用配置好的 DeepSeek 官方服务商搜索，再把资料拼进主模型提示词。
+        if (searchRequested && provider && isOpenAIProtocol(provider.protocol)) {
+          const deepSeek = getDeepSeekProvider()
+          if (deepSeek) {
+            try {
+              const searched = await searchWithDeepSeek(
+                deepSeek,
+                searchQuery,
+                controller.signal,
+                Boolean(initial.thinking)
+              )
+              searchPrelude = searched.events
+              if (searched.usage) {
+                reply = {
+                  ...reply,
+                  searchUsage: searched.usage,
+                  searchUsageProtocol: 'anthropic',
+                }
+              }
+              const context = searchContextFor(searched.sources)
+              if (context) {
+                system = `${system}\n\n${context}`
+              }
+            } catch (error) {
+              if (controller.signal.aborted) {
+                throw error
+              }
+              searchPrelude = failedSearchEvents(searchQuery)
+            }
+          } else {
+            searchPrelude = failedSearchEvents(searchQuery)
+          }
+        }
+        // OpenAI 协议：把本次请求里的本地图片/文本附件编码成请求体
+        const openAIFiles = openAI
+          ? await buildOpenAIFilePayloads(
+              messages,
+              [
+                ...prepared.history.flatMap((message) =>
+                  message.role === 'user' ? message.files : []
+                ),
+                ...prepared.question.files,
+              ],
+              controller.signal
+            )
+          : undefined
         const events = streamMessage(
-          useSettings.getState().apiKey ?? '',
+          provider?.apiKey.trim() || useSettings.getState().apiKey || '',
           {
-            model: initial.model ?? MODEL,
-            system: SYSTEM_PROMPT,
+            model: initial.model ?? modelForProvider(provider),
+            // 本对话有覆盖提示词时用覆盖项，否则用全局默认；留空则保持内置身份说明。
+            system,
             messages,
             thinking: { type: initial.thinking ? 'enabled' : 'disabled' },
-            safety_check: SAFETY_CHECK,
-            tools: serverTools(initial.search ?? false),
+            // 开启思考时始终携带官方 effort 档位，默认 high。
+            ...(initial.thinking ? { output_config: { effort } } : {}),
+            tools: serverTools(searchRequested),
             ...(titleRequests.has(controller) ? { title: { enabled: true } } : {}),
           },
-          controller.signal
+          controller.signal,
+          provider,
+          openAIFiles
         )
         const blockIndexes = new Map<number, number>()
-        for await (const event of events) {
+        const consume = (event: MessageStreamEvent, main: boolean) => {
           receivedContent ||= event.type === 'content_block_start'
+          // TPS 从主模型首个内容块开始计时；搜索预取和请求排队不算。
+          if (
+            main &&
+            reply.firstTokenAt === undefined &&
+            ((event.type === 'content_block_start' &&
+              (event.content_block.type === 'text' || event.content_block.type === 'thinking')) ||
+              (event.type === 'content_block_delta' &&
+                (event.delta.type === 'text_delta' || event.delta.type === 'thinking_delta')))
+          ) {
+            reply = { ...reply, firstTokenAt: Date.now() }
+          }
           if (
             event.type === 'message_delta' &&
             (event.delta.stop_reason === 'end_turn' || event.delta.stop_reason === 'max_tokens') &&
@@ -1055,6 +1520,12 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
           } else {
             frame ||= requestAnimationFrame(flush)
           }
+        }
+        for (const event of searchPrelude) {
+          consume(event, false)
+        }
+        for await (const event of events) {
+          consume(event, true)
         }
         reply = settleReply(reply, 'done', Date.now())
         break
@@ -1094,6 +1565,9 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
             message: error.message,
             status: error.status,
             localMessage: error.localMessage,
+            code: error.code,
+            type: error.type,
+            raw: error.raw,
           })
         } else {
           reply = settleReply(reply, 'error', Date.now(), {

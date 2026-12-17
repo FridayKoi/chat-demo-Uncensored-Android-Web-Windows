@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslate } from '../../i18n/index.js'
 import { IconCloseOutline16 } from './icons.js'
@@ -15,6 +15,7 @@ export const Modal = ({
   children,
   footer,
   closable = false,
+  sheet = false,
   className,
   mainClassName,
   onClose,
@@ -24,6 +25,8 @@ export const Modal = ({
   footer?: ReactNode
   /** 标题栏右侧显示关闭按钮 */
   closable?: boolean
+  /** 底部弹出样式，用于用量/压缩等面板 */
+  sheet?: boolean
   className?: string
   /** 内容区的 class */
   mainClassName?: string
@@ -33,28 +36,51 @@ export const Modal = ({
   const titleId = useId()
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
+  const [closing, setClosing] = useState(false)
+  const closingRef = useRef(false)
+  const closeTimer = useRef(0)
+  const requestClose = () => {
+    if (closingRef.current) {
+      return
+    }
+    closingRef.current = true
+    setClosing(true)
+    closeTimer.current = window.setTimeout(() => onCloseRef.current(), 180)
+  }
   useEffect(() => {
     const token = {}
     openModals.push(token)
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && openModals.at(-1) === token) {
-        onCloseRef.current()
+        requestClose()
       }
     }
     document.addEventListener('keydown', onKeyDown)
     return () => {
+      window.clearTimeout(closeTimer.current)
       openModals.splice(openModals.indexOf(token), 1)
       document.removeEventListener('keydown', onKeyDown)
     }
+    // requestClose 只依赖 ref
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   return createPortal(
     <div
-      className={styles.overlay}
-      onMouseDown={(event) => event.target === event.currentTarget && onClose()}
+      className={clsx(
+        styles.overlay,
+        sheet && styles.sheetOverlay,
+        closing && styles.closingOverlay
+      )}
+      onMouseDown={(event) => event.target === event.currentTarget && requestClose()}
     >
       <div
-        className={clsx(styles.content, className)}
+        className={clsx(
+          styles.content,
+          sheet && styles.sheetContent,
+          closing && (sheet ? styles.sheetClosing : styles.modalClosing),
+          className
+        )}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
@@ -69,7 +95,7 @@ export const Modal = ({
               tone="primary"
               icon={<IconCloseOutline16 />}
               aria-label={t('close')}
-              onClick={onClose}
+              onClick={requestClose}
             />
           ) : null}
         </div>

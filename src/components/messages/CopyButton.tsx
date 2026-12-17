@@ -4,6 +4,7 @@ import { IconCheckOutline16, IconCopyOutline16 } from '../base/icons.js'
 import { IconButton } from '../base/IconButton.js'
 import { showToast } from '../base/toastState.js'
 import { copyText } from '../../utils/clipboard.js'
+import { haptic } from '../../services/haptics.js'
 
 /** 复制成功后图标换成对勾 1 秒，期间再次点击不重复复制 */
 export const CopyButton = ({ text }: { text: string }) => {
@@ -21,6 +22,7 @@ export const CopyButton = ({ text }: { text: string }) => {
         if (copied) {
           return
         }
+        haptic()
         if (!(await copyText(text))) {
           showToast({ key: 'copyFailed' })
           return

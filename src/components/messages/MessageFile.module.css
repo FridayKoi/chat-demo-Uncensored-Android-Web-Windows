@@ -28,6 +28,29 @@
   container-type: inline-size;
 }
 
+/* 单图消息：按原图比例铺开，宽度不超过约 58% 屏宽、高度约 26% 屏高（对齐 DS） */
+.imageLarge {
+  width: fit-content;
+  height: fit-content;
+  max-width: 100%;
+  border-radius: 18px;
+
+  img {
+    width: auto;
+    height: auto;
+    /* 按视觉屏幕比例限制；zoom 放大时同步折算，避免图片跟着超出屏宽 */
+    max-width: min(
+      calc(280px / var(--ui-zoom, 1)),
+      calc(58vw / var(--ui-zoom, 1))
+    );
+    max-height: min(
+      calc(220px / var(--ui-zoom, 1)),
+      calc(var(--app-screen-height, 100dvh) * 0.26)
+    );
+    object-fit: contain;
+  }
+}
+
 button.image {
   cursor: pointer;
 }

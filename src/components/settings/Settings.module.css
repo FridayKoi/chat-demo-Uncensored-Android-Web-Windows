@@ -13,6 +13,243 @@
   color: var(--dsw-alias-label-primary);
 }
 
+/* 移动端设置独立页：全屏覆盖，不显示遮罩和底部圆角。 */
+.page {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--dsw-alias-bg-base);
+  color: var(--dsw-alias-label-primary);
+  /* 全屏页整段移动，保持自己的合成层，避免动画结束降层时底层页面被带一下。 */
+  will-change: transform;
+  backface-visibility: hidden;
+  /* 设置页和底层会话/侧栏同色，滑入时没有边界会像内容在容器里移动；用左侧投影显示整页宽度。 */
+  box-shadow: -18px 0 36px rgba(0, 0, 0, 0.18);
+}
+
+.pageHeader {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  height: calc(52px + env(safe-area-inset-top));
+  padding: calc(4px + env(safe-area-inset-top)) 10px 4px;
+  border-bottom: 1px solid var(--dsw-alias-border-l2-darkmode-thin);
+}
+
+.pageTitle {
+  flex: 1;
+  min-width: 0;
+  margin: 0 12px;
+  text-align: center;
+  font: var(--dsw-font-s-strong-14);
+}
+
+.pageHeaderSpacer {
+  flex-shrink: 0;
+  width: var(--ds-control-height-xl);
+}
+
+.pageMain {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  /* 横向留白放到二级页内部：页面本身必须从屏幕边缘开始滑，才能看出整屏宽度。 */
+  padding: 0;
+}
+
+/* 预测性返回手势垫在下层的目标页：和当前页同构，顶页跟手滑走时露出。 */
+.previewPage {
+  position: fixed;
+  inset: 0;
+  z-index: 999;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--dsw-alias-bg-base);
+  color: var(--dsw-alias-label-primary);
+  pointer-events: none;
+  will-change: transform;
+  backface-visibility: hidden;
+}
+
+.previewBody {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background-color: var(--dsw-alias-bg-base);
+  padding: 0 24px;
+}
+
+.subpageStack {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.subpage {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* 二级页侧滑时必须是实心页面，否则会透出上一层内容形成残影。 */
+  background-color: var(--dsw-alias-bg-base);
+  /* 与设置首页相同的 24px 内容边距，但背景铺满整页，滑动边界到达屏幕边缘。 */
+  padding: 0 24px;
+  will-change: transform;
+  backface-visibility: hidden;
+  /* 新二级页从右侧盖上来时，用左侧阴影标出它是一整页而不是内容容器。 */
+  box-shadow: -18px 0 36px rgba(0, 0, 0, 0.18);
+}
+
+.subpageExit {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .subpageEnter {
+    animation: settingsSubpageIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  /* 前进时旧页保持不动，只让新页从右侧盖上来；退后时反过来由当前页向右滑走。 */
+  .subpageExit {
+    animation: settingsSubpageHold 0.22s linear both;
+  }
+
+  .subpageEnterBack {
+    animation: none;
+  }
+
+  .subpageExitBack {
+    z-index: 2;
+    animation: settingsSubpageOutBack 0.22s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+}
+
+@keyframes settingsSubpageHold {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes settingsSubpageIn {
+  from {
+    transform: translate3d(100%, 0, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes settingsSubpageOut {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-100%, 0, 0);
+  }
+}
+
+@keyframes settingsSubpageInBack {
+  from {
+    transform: translate3d(-100%, 0, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes settingsSubpageOutBack {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(100%, 0, 0);
+  }
+}
+
+.pageClosing {
+  pointer-events: none;
+}
+
+.dialogClosing {
+  pointer-events: none;
+}
+
+@keyframes settingsPageIn {
+  from {
+    transform: translate3d(100%, 0, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes settingsPageOut {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(100%, 0, 0);
+  }
+}
+
+@keyframes settingsDialogIn {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes settingsDialogOut {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .page {
+    animation: settingsPageIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  /* !important：预测性返回手势会把 .page 的 inline animation 置为 none，
+     取消后用户再点返回按钮时，这里仍要能播放退场动画。 */
+  .pageClosing {
+    animation: settingsPageOut 0.22s cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+  }
+
+  .dialog {
+    animation: settingsDialogIn 0.18s ease-out both;
+  }
+
+  .dialogClosing {
+    animation: settingsDialogOut 0.16s ease-in forwards;
+  }
+}
+
 .navigation {
   display: flex;
   flex-direction: column;
@@ -68,6 +305,53 @@
   margin-right: -24px;
   padding: 0 24px;
   overflow-y: auto;
+}
+
+/* 桌面端编辑页：右侧内容区整体切换，顶部返回服务商/提示词列表。 */
+.desktopPage {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.desktopBack {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  align-self: flex-start;
+  gap: 2px;
+  margin: 0 0 6px -8px;
+  padding: 4px 10px 4px 4px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 13px;
+  line-height: 18px;
+  cursor: pointer;
+  transition:
+    color var(--ds-transition-duration) var(--ds-ease-in-out),
+    background-color var(--ds-transition-duration) var(--ds-ease-in-out);
+
+  &:hover {
+    background-color: var(--dsw-alias-interactive-bg-hover);
+    color: var(--dsw-alias-label-primary);
+  }
+}
+
+.desktopPageMain {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  margin-right: -24px;
+  padding-right: 24px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .cell {
@@ -168,44 +452,6 @@
   }
 }
 
-.locationCell {
-  flex-wrap: wrap;
-}
-
-.locationCell .text {
-  flex: 1 0 auto;
-  padding-right: 8px;
-}
-
-.locationSelectors {
-  display: flex;
-  flex-wrap: nowrap;
-  align-items: flex-start;
-  justify-content: flex-end;
-  gap: 16px;
-  min-width: 0;
-  max-width: 100%;
-}
-
-.locationSelectors > button {
-  flex-shrink: 1;
-  min-width: 0;
-  text-align: start;
-}
-
-.provinceSelect {
-  width: 159px;
-}
-
-.locationSelectors > .citySelect {
-  min-width: 120px;
-  width: 120px;
-}
-
-.regionSelect {
-  max-width: min(285px, 100%);
-}
-
 .theme {
   flex-shrink: 0;
   margin-top: 10px;
@@ -262,6 +508,37 @@
   font-size: 12px;
   line-height: 18px;
   color: var(--dsw-alias-state-error-primary);
+}
+
+.systemPrompt {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 104px;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 12px;
+  background-color: transparent;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 13px;
+  line-height: 20px;
+  resize: vertical;
+
+  &::placeholder {
+    color: var(--dsw-alias-label-dimmed);
+  }
+
+  &:focus {
+    outline: none;
+    border-color: var(--dsw-alias-brand-primary);
+  }
+}
+
+.systemPromptActions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 8px;
 }
 
 .apiKey {
@@ -390,7 +667,7 @@
   .content {
     padding-top: 24px;
     padding-left: 0;
-    padding-bottom: env(safe-area-inset-bottom);
+    padding-bottom: var(--safe-bottom, env(safe-area-inset-bottom));
   }
 
   .text {
@@ -400,25 +677,6 @@
   .cellButton {
     flex-shrink: 0;
     min-height: 44px;
-  }
-
-  .locationCell {
-    gap: 12px;
-  }
-
-  .locationCell .text {
-    flex-basis: 100%;
-    padding-right: 0;
-  }
-
-  .locationSelectors {
-    width: 100%;
-    gap: 12px;
-  }
-
-  .provinceSelect,
-  .citySelect {
-    flex: 1 1 auto;
   }
 
   .apiKey {
@@ -499,4 +757,580 @@
     overflow-wrap: anywhere;
     max-width: 100%;
   }
+}
+
+.providerIntro {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 4px;
+  padding: 4px 0 14px;
+}
+
+.providerList {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 10px;
+}
+
+.providerCard {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  padding: 12px 14px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 16px;
+  background-color: var(--dsw-alias-bg-base);
+  transition:
+    border-color var(--ds-transition-duration) var(--ds-ease-in-out),
+    background-color var(--ds-transition-duration) var(--ds-ease-in-out);
+}
+
+.providerCardActive {
+  border-color: var(--dsw-alias-brand-primary);
+  background-color: var(--dsw-alias-interactive-bg-hover);
+}
+
+.providerTop {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.providerName {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 22px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.providerBadge {
+  flex-shrink: 0;
+  padding: 1px 8px;
+  border-radius: 100px;
+  background-color: var(--dsw-alias-brand-primary);
+  /* 浅色主题的 brand-primary-invert 也是蓝色，会和蓝色底混在一起；统一用白字。 */
+  color: var(--dsw-alias-label-primary-foreground);
+  font-size: 11px;
+  line-height: 18px;
+  user-select: none;
+}
+
+.providerActions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 2px;
+  margin-left: auto;
+}
+
+.providerMeta {
+  overflow: hidden;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.providerDot {
+  padding: 0 6px;
+}
+
+.providerFooter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.providerStatus {
+  font-size: 12px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+
+.providerStatusOk {
+  color: var(--dsw-alias-brand-primary);
+}
+
+.providerStatusError {
+  color: var(--dsw-alias-state-error-primary);
+}
+
+.providerAddRow {
+  display: flex;
+  flex-shrink: 0;
+  justify-content: flex-start;
+  margin-top: 14px;
+}
+
+.providerEmpty {
+  flex-shrink: 0;
+  padding: 20px 0 4px;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.providerEditor {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 10px;
+  box-sizing: border-box;
+  margin: 8px 0 16px;
+  padding: 14px 16px 16px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 16px;
+  background-color: var(--dsw-specific-login-input);
+}
+
+.providerEditorTitle {
+  font-size: 14px;
+  line-height: 22px;
+  font-weight: 600;
+}
+
+.providerField {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.providerFieldLabel {
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+/* 服务商表单里的下拉（思考参数）与高级 JSON 文本域 */
+.providerSelect {
+  width: 100%;
+  height: 40px;
+  padding: 0 40px 0 12px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 12px;
+  background-color: var(--dsw-alias-bg-base);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.providerTextarea {
+  margin-top: 0;
+  font-family: var(--ds-font-family-code);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.providerInput {
+  box-sizing: border-box;
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 12px;
+  outline: none;
+  background-color: var(--dsw-alias-bg-base);
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  transition: border-color var(--ds-transition-duration) var(--ds-ease-in-out);
+
+  &::placeholder {
+    color: var(--dsw-alias-label-caption);
+  }
+
+  &:focus {
+    border-color: var(--dsw-alias-brand-primary);
+  }
+}
+
+.providerHint {
+  margin-top: -4px;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.providerKeyRow {
+  position: relative;
+  width: 100%;
+}
+
+.providerKeyInput {
+  padding-right: 42px;
+}
+
+/* 用 text-security 而不是 type=password：后者会让 WebView 给整个窗口加 FLAG_SECURE，
+   Android 截图/录屏直接全黑。这里仍隐藏字符，但页面本身可正常截图。 */
+.providerKeyMasked {
+  -webkit-text-security: disc;
+}
+
+.providerKeyToggle {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  transform: translateY(-50%);
+  cursor: pointer;
+
+  &:hover {
+    background-color: var(--dsw-alias-interactive-bg-hover);
+  }
+}
+
+.providerFormActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+@media not all and (min-width: 768px) {
+  .providerInput {
+    height: 44px;
+    font-size: 16px;
+  }
+
+  .providerFormActions {
+    flex-direction: column-reverse;
+  }
+
+  .providerFormActions > button {
+    width: 100%;
+    min-height: 44px;
+  }
+}
+
+/* 移动端设置首页：DS App 风格的分组卡片 */
+.settingsGroup {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 8px;
+  margin: 4px 0 20px;
+}
+
+.settingsGroupTitle {
+  padding: 0 12px;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.settingsCard {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--dsw-alias-border-l2-darkmode-thin);
+  border-radius: 18px;
+  background-color: var(--dsw-alias-bg-layer-2);
+}
+
+.settingsRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 56px;
+  padding: 10px 14px;
+  border: none;
+  outline: none;
+  appearance: none;
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  text-align: left;
+}
+
+.settingsRow + .settingsRow,
+.settingsCard .cell + .cell {
+  box-shadow: inset 0 1px 0 0 var(--dsw-alias-border-l2-darkmode-thin);
+}
+
+.settingsCard .cell {
+  padding-left: 14px;
+  padding-right: 14px;
+}
+
+.settingsRowButton {
+  cursor: pointer;
+
+  &:hover {
+    background-color: var(--dsw-alias-interactive-bg-hover);
+  }
+
+  &:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--dsw-alias-brand-primary);
+  }
+}
+
+.settingsRowIcon {
+  display: flex;
+  flex-shrink: 0;
+  color: var(--dsw-alias-label-primary);
+}
+
+.settingsRowLabel {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settingsRowValue {
+  flex-shrink: 0;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.settingsRowAction {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  margin-left: auto;
+}
+
+.rowSelect {
+  min-width: 0;
+  height: 32px;
+  padding: 0 30px 0 10px;
+  background: transparent;
+
+  &:hover:not(:disabled) {
+    background: transparent;
+  }
+}
+
+/* 字体大小二级页：上方实时预览，底部滑杆卡片 */
+.fontPage {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.fontPreview {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: 24px 0;
+}
+
+.fontBubble {
+  align-self: flex-end;
+  padding: 14px 20px;
+  border-radius: 24px;
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
+  font-size: 18px;
+  line-height: 26px;
+}
+
+.fontSample {
+  margin: 0 0 14px;
+  color: var(--dsw-alias-label-primary);
+  font-size: 16px;
+  line-height: 28px;
+}
+
+.fontControls {
+  margin-top: auto;
+  padding: 16px 14px calc(16px + var(--safe-bottom, env(safe-area-inset-bottom)));
+  border: 1px solid var(--dsw-alias-border-l2-darkmode-thin);
+  border-radius: 20px;
+  background: var(--dsw-alias-bg-layer-2);
+}
+
+.fontFollowRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.fontFollowLabel {
+  color: var(--dsw-alias-label-primary);
+  font-size: 14px;
+  line-height: 22px;
+}
+
+.fontSliderLabels {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 6px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.fontSmallA {
+  font-size: 14px;
+}
+
+.fontScaleLabel {
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.fontLargeA {
+  font-size: 22px;
+  line-height: 1;
+}
+
+/* 思考强度二级页 */
+.effortPage {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 100%;
+  padding: 24px 0;
+}
+
+.effortIntro {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+
+.effortList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.effortOption {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 14px;
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color var(--ds-transition-duration) var(--ds-ease-in-out),
+    background-color var(--ds-transition-duration) var(--ds-ease-in-out);
+
+  &:hover {
+    background-color: var(--dsw-alias-interactive-bg-hover);
+  }
+
+  svg {
+    flex-shrink: 0;
+    color: var(--dsw-alias-brand-primary);
+  }
+}
+
+.effortOptionActive {
+  border-color: var(--dsw-alias-brand-primary);
+  background-color: var(--dsw-alias-interactive-bg-hover);
+}
+
+.effortOptionLabel {
+  flex: 1;
+  font-size: 14px;
+  line-height: 22px;
+}
+
+.effortRaw {
+  color: var(--dsw-alias-label-tertiary);
+  font-family: var(--ds-font-family-code);
+  font-size: 11px;
+  line-height: 18px;
+}
+
+/* 服务商/提示词编辑二级页 */
+.providerEditorPage {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  padding-bottom: 16px;
+}
+
+.providerProtocol {
+  flex-shrink: 0;
+  padding: 1px 8px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 100px;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 10px;
+  line-height: 16px;
+  user-select: none;
+}
+
+.protocolTabs {
+  display: flex;
+  flex-shrink: 0;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+/* 服务商表单里选择 OpenAI 接口（Chat Completions / Responses） */
+.openAIApiTabs {
+  display: flex;
+  gap: 8px;
+}
+
+.protocolTab {
+  flex: 1;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 13px;
+  line-height: 20px;
+  cursor: pointer;
+  transition:
+    border-color var(--ds-transition-duration) var(--ds-ease-in-out),
+    background-color var(--ds-transition-duration) var(--ds-ease-in-out);
+}
+
+.protocolTabActive {
+  border-color: var(--dsw-alias-brand-primary);
+  background-color: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-brand-text);
+}
+
+.providerWarning {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background-color: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  line-height: 18px;
 }

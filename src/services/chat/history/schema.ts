@@ -212,9 +212,11 @@ const message: Read<ChatMessage> = (value) => {
       'CONTEXT_LENGTH_EXCEEDED',
       'TIMEOUT'
     )(item.status),
-    thinking_enabled: boolean(item.thinking_enabled),
-    search_enabled: boolean(item.search_enabled),
-    accumulated_token_usage: count(item.accumulated_token_usage),
+    // 部分导出工具会省略这些展示/统计字段；缺省按关闭、0 处理，不影响消息正文与分支。
+    thinking_enabled: 'thinking_enabled' in item ? boolean(item.thinking_enabled) : false,
+    search_enabled: 'search_enabled' in item ? boolean(item.search_enabled) : false,
+    accumulated_token_usage:
+      'accumulated_token_usage' in item ? count(item.accumulated_token_usage) : 0,
     inserted_at: time(item.inserted_at),
     fragments: list(fragment)(item.fragments).filter((item): item is Fragment => item !== null),
   }
@@ -239,25 +241,38 @@ export const checkManifest = (value: unknown): void => {
 
 export const readSessionIndex: Read<SessionIndexEntry[]> = list((value) => {
   const item = record(value)
+  const insertedAt = time(item.inserted_at)
   return {
     id: sessionId(item.id),
-    title: nullable(string)(item.title),
+    title: 'title' in item ? nullable(string)(item.title) : null,
     pinned: false,
-    message_count: count(item.message_count),
-    inserted_at: time(item.inserted_at),
-    updated_at: time(item.updated_at),
+    message_count: 'message_count' in item ? count(item.message_count) : 0,
+    inserted_at: insertedAt,
+    updated_at: typeof item.updated_at === 'string' ? time(item.updated_at) : insertedAt,
   }
 })
 
 export const readSessionFile: Read<SessionFile> = (value) => {
   const item = record(value)
+  const insertedAt = time(item.inserted_at)
+  const messages = list(message)(item.messages)
+  // 精简导出可能没有 updated_at：用最后一条消息的时间，保证导入后按实际活跃时间排序。
+  const lastMessageAt = messages.reduce((latest, message) => {
+    const at = Date.parse(message.inserted_at)
+    return at > latest ? at : latest
+  }, 0)
   return {
     id: sessionId(item.id),
-    title: nullable(string)(item.title),
+    title: 'title' in item ? nullable(string)(item.title) : null,
     pinned: false,
     current_message_id: count(item.current_message_id),
-    inserted_at: time(item.inserted_at),
-    updated_at: time(item.updated_at),
-    messages: list(message)(item.messages),
+    inserted_at: insertedAt,
+    updated_at:
+      typeof item.updated_at === 'string'
+        ? time(item.updated_at)
+        : lastMessageAt > 0
+          ? new Date(lastMessageAt).toISOString()
+          : insertedAt,
+    messages,
   }
 }

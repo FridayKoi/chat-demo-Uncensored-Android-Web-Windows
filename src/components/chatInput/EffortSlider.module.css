@@ -1,0 +1,156 @@
+.slider {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 48px;
+  padding: 7px 0;
+  touch-action: none;
+  cursor: pointer;
+  user-select: none;
+}
+
+.disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.track {
+  position: relative;
+  width: 100%;
+  height: 30px;
+  border-radius: 999px;
+  background-color: rgba(128, 128, 128, 0.16);
+  box-shadow:
+    inset 0 0 0 1px rgba(128, 128, 128, 0.08),
+    0 0 calc(var(--energy, 0) * 18px) rgba(168, 85, 247, 0.5);
+  touch-action: none;
+}
+
+:global(body[data-ds-dark-theme]) .track {
+  background-color: rgba(255, 255, 255, 0.14);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.04),
+    0 0 calc(var(--energy, 0) * 18px) rgba(168, 85, 247, 0.5);
+}
+
+.slider:focus-visible .track {
+  outline: 2px solid var(--dsw-alias-brand-primary);
+  outline-offset: 2px;
+}
+
+.fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: 999px 0 0 999px;
+  pointer-events: none;
+  transition: width 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.stars {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  overflow: hidden;
+  border-radius: 999px 0 0 999px;
+  pointer-events: none;
+  transition: opacity 0.16s linear;
+  mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 100%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 100%);
+}
+
+/* 两倍宽星场平移一条填充宽度，星点从右侧旋钮处进入、向左滑出，循环无缝。 */
+.starField {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 200%;
+  animation-name: effortDrift;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+
+.star {
+  position: absolute;
+  border-radius: 50%;
+  background-color: #fff;
+  box-shadow: 0 0 5px rgba(255, 255, 255, 0.85);
+  opacity: 0.4;
+  transform: translate(-50%, -50%);
+  animation: effortTwinkle 2.6s ease-in-out infinite;
+}
+
+@keyframes effortDrift {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes effortTwinkle {
+  0%,
+  100% {
+    opacity: 0.3;
+    transform: translate(-50%, -50%) scale(0.8);
+  }
+  50% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.15);
+  }
+}
+
+.tick {
+  position: absolute;
+  top: 50%;
+  z-index: 2;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.thumb {
+  position: absolute;
+  top: 50%;
+  z-index: 3;
+  width: 30px;
+  height: 34px;
+  border-radius: 9px;
+  background-color: #fff;
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.35),
+    0 0 0 0.5px rgba(0, 0, 0, 0.06);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  transition: left 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.noTransition .thumb,
+.noTransition .fill,
+.noTransition .stars {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .thumb,
+  .fill,
+  .stars {
+    transition: none;
+  }
+
+  .star,
+  .starField {
+    animation: none;
+  }
+
+  .star {
+    opacity: 0.7;
+  }
+}

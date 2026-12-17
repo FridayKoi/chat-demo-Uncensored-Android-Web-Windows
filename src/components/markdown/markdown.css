@@ -378,3 +378,23 @@
   color: var(--dsw-alias-label-secondary);
   font-size: 14px;
 }
+
+/* 流式新增文字：按到达顺序逐段淡入，结束后由渲染器移除这些额外 span */
+@keyframes ds-stream-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.ds-stream-fade {
+  animation: ds-stream-fade-in 120ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ds-stream-fade {
+    animation: none;
+  }
+}

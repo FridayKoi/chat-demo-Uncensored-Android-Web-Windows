@@ -1,4 +1,5 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
+import { createId } from '../../utils/id.js'
 import { toSessionSummary, type Session, type SessionSummary } from './types.js'
 
 /** IndexedDB 存储结构版本；新增或调整存储、索引时递增。 */
@@ -113,6 +114,82 @@ export const renameSession = async (id: string, title: string): Promise<void> =>
           session.title = title
           await sessions.put(session)
           await tx.objectStore('sessionSummaries').put(storedSummary(session))
+        }
+      } catch (error) {
+        abortTransaction(tx)
+        throw error
+      }
+    })(),
+    tx.done,
+  ])
+}
+
+/** 未打开的会话也可置顶/取消置顶，原子更新详情和列表。 */
+export const setSessionPinned = async (id: string, pinned: boolean): Promise<void> => {
+  const tx = (await getDB()).transaction(['sessions', 'sessionSummaries'], 'readwrite')
+  await Promise.all([
+    (async () => {
+      try {
+        const sessions = tx.objectStore('sessions')
+        const session = await sessions.get(id)
+        if (session) {
+          session.pinned = pinned
+          await sessions.put(session)
+          await tx.objectStore('sessionSummaries').put(storedSummary(session))
+        }
+      } catch (error) {
+        abortTransaction(tx)
+        throw error
+      }
+    })(),
+    tx.done,
+  ])
+}
+
+/** 未打开的会话也可归档/恢复，原子更新详情和列表。 */
+export const setSessionArchived = async (id: string, archived: boolean): Promise<void> => {
+  const tx = (await getDB()).transaction(['sessions', 'sessionSummaries'], 'readwrite')
+  await Promise.all([
+    (async () => {
+      try {
+        const sessions = tx.objectStore('sessions')
+        const session = await sessions.get(id)
+        if (session) {
+          session.archived = archived
+          await sessions.put(session)
+          await tx.objectStore('sessionSummaries').put(storedSummary(session))
+        }
+      } catch (error) {
+        abortTransaction(tx)
+        throw error
+      }
+    })(),
+    tx.done,
+  ])
+}
+
+/** 未打开的会话也可设置对话级提示词，原子更新详情和列表。 */
+export const setSessionSystemPrompt = async (
+  id: string,
+  promptId: string | null
+): Promise<void> => {
+  const tx = (await getDB()).transaction(['sessions', 'sessionSummaries'], 'readwrite')
+  await Promise.all([
+    (async () => {
+      try {
+        const sessions = tx.objectStore('sessions')
+        const summaries = tx.objectStore('sessionSummaries')
+        const session = await sessions.get(id)
+        if (session) {
+          session.systemPromptId = promptId
+          await sessions.put(session)
+          await summaries.put(storedSummary(session))
+        } else {
+          const summary = await summaries.get(id)
+          if (summary) {
+            summary.systemPromptId = promptId
+            await summaries.put(summary)
+          }
         }
       } catch (error) {
         abortTransaction(tx)
@@ -263,6 +340,60 @@ export const commitStaging = async (): Promise<SessionSummary[]> => {
   await Promise.all([move('sessionsStaging', 'sessions'), move('filesStaging', 'files'), tx.done])
   // 直接返回本次提交的列表，调用方无需在替换成功后再发起可能失败的读取。
   return summaries
+}
+
+/**
+ * 追加导入：把暂存会话与原件并入正式数据，已有会话、摘要和原件保持不变。
+ * 会话 id 与本地重复时生成新 id；消息 id 只在会话内部使用，不需要重写。
+ * 同一附件 id 视为同一份原件（同源归档），直接复用，删除时仍由摘要引用计数保护。
+ * 返回合并后的完整摘要列表和本次新增的会话数。
+ */
+export const commitStagingAppend = async (): Promise<{
+  summaries: SessionSummary[]
+  imported: number
+}> => {
+  const tx = (await getDB()).transaction(
+    ['sessions', 'sessionSummaries', 'files', 'sessionsStaging', 'filesStaging'],
+    'readwrite'
+  )
+  const sessionsStore = tx.objectStore('sessions')
+  const filesStore = tx.objectStore('files')
+  const existingIds = new Set(await sessionsStore.getAllKeys())
+  const summaries = (await tx.objectStore('sessionSummaries').getAll()).map(toSessionSummary)
+  let imported = 0
+  try {
+    for (
+      let cursor = await tx.objectStore('sessionsStaging').openCursor();
+      cursor;
+      cursor = await cursor.continue()
+    ) {
+      let session = cursor.value as Session
+      if (existingIds.has(session.id)) {
+        // 同一份归档重复导入时 id 会撞上，复制成独立会话。
+        session = { ...session, id: createId() }
+      }
+      existingIds.add(session.id)
+      const summary = storedSummary(session)
+      await sessionsStore.put(session)
+      await tx.objectStore('sessionSummaries').put(summary)
+      summaries.push(toSessionSummary(summary))
+      imported += 1
+    }
+    for (
+      let cursor = await tx.objectStore('filesStaging').openCursor();
+      cursor;
+      cursor = await cursor.continue()
+    ) {
+      await filesStore.put(cursor.value)
+    }
+    await tx.objectStore('sessionsStaging').clear()
+    await tx.objectStore('filesStaging').clear()
+  } catch (error) {
+    abortTransaction(tx)
+    throw error
+  }
+  await tx.done
+  return { summaries, imported }
 }
 
 /** 本地存储失败不打断对话，只在控制台留痕 */

@@ -1,6 +1,6 @@
+# Web / dependencies
 node_modules/
 dist/
-build/
 .pnpm-store/
 .cache/
 *.log
@@ -9,3 +9,28 @@ build/
 .env.*
 !.env.example
 tmp/
+
+# Android
+android/.gradle/
+android/.idea/
+android/.kotlin/
+android/build/
+android/app/build/
+android/local.properties
+android/keystore.properties
+android/*.iml
+android/captures/
+android/.externalNativeBuild/
+android/.cxx/
+
+# Desktop
+desktop/node_modules/
+desktop/dist/
+desktop/release/
+desktop/win-unpacked/
+
+# Signing keys / build artifacts
+*.jks
+*.keystore
+*.apk
+*.aab

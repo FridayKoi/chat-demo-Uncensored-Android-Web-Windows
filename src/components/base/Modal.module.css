@@ -8,9 +8,26 @@
   justify-content: center;
   background-color: rgba(0, 0, 0, var(--overlay-opacity));
   backdrop-filter: blur(2px);
+  animation: overlay-in 180ms ease-out both;
 
   [data-ds-dark-theme] & {
     --overlay-opacity: 0.6;
+  }
+}
+
+@keyframes overlay-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.closingOverlay {
+  animation: overlay-out 180ms ease-in forwards;
+}
+
+@keyframes overlay-out {
+  to {
+    opacity: 0;
   }
 }
 
@@ -31,6 +48,67 @@
     0 0 1px 0 rgba(0, 0, 0, 0.2),
     0 0 4px 0 rgba(0, 0, 0, 0.02),
     0 12px 32px 0 rgba(0, 0, 0, 0.08);
+}
+
+.sheetOverlay {
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0;
+}
+
+.sheetContent {
+  width: 100%;
+  max-width: 560px;
+  max-height: 86vh;
+  padding: 18px 20px calc(18px + var(--safe-bottom, env(safe-area-inset-bottom)));
+  border-radius: 20px 20px 0 0;
+  animation: sheet-in 200ms var(--ds-ease-out, ease-out);
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.sheetClosing {
+  animation: sheet-out 180ms ease-in forwards;
+}
+
+@keyframes sheet-out {
+  to {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+
+.modalClosing {
+  animation: modal-out 160ms ease-in forwards;
+}
+
+@keyframes modal-out {
+  to {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .closingOverlay,
+  .sheetClosing,
+  .modalClosing,
+  .overlay {
+    animation: none;
+  }
 }
 
 .header {

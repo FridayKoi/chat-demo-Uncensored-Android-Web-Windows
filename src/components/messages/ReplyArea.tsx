@@ -1,11 +1,11 @@
 import { useTranslate } from '../../i18n/index.js'
 import clsx from 'clsx'
-import { memo, useEffect, useState, type ReactNode } from 'react'
+import { memo, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useSettings } from '../../services/settings.js'
 import {
   IconBrowseOutline16,
   IconBrowseWarningOutline16,
   IconChevronDownOutline14,
-  IconChevronRightOutline14,
   IconCheckedOutline14,
   IconCloseFill14,
   IconLinkOutline16,
@@ -65,9 +65,86 @@ export const ReplyArea = memo(function ReplyArea({
   hasResponse: boolean
 }) {
   useTranslate()
-  const [open, setOpen] = useState(true)
   const titleActive = streaming && !hasResponse
+  const autoExpand = useSettings((state) => state.autoExpandThinking)
+  const autoCollapse = useSettings((state) => state.autoCollapseThinking)
+  // 生成中是否自动展开、回答开始后是否自动收起由个性化设置控制；用户手动操作后不再自动改变。
+  const [open, setOpen] = useState(autoExpand && titleActive)
+  const [manual, setManual] = useState(false)
+  const [pinned, setPinned] = useState(true)
+  /** 折叠状态下不挂载思考内容：历史长会话里每条消息的思考 Markdown 都解析一遍会很重。 */
+  const [stepsMounted, setStepsMounted] = useState(open)
+  useEffect(() => {
+    if (open) {
+      setStepsMounted(true)
+      return
+    }
+    // 保留 240ms 让折叠动画有内容可收，之后卸载。
+    const timer = window.setTimeout(() => setStepsMounted(false), 240)
+    return () => window.clearTimeout(timer)
+  }, [open])
+  const stepsRef = useRef<HTMLDivElement>(null)
+  const stepsContentRef = useRef<HTMLDivElement>(null)
+  const followFrame = useRef(0)
+  const autoScrollAt = useRef(0)
+  const lastTouchY = useRef<number | null>(null)
+  const pinnedRef = useRef(pinned)
+  pinnedRef.current = pinned
+  const titleActiveRef = useRef(titleActive)
+  titleActiveRef.current = titleActive
   useTicker(titleActive, 1000)
+  useEffect(() => {
+    if (manual) {
+      return
+    }
+    if (titleActive) {
+      if (autoExpand) {
+        setOpen(true)
+      }
+    } else if (autoCollapse) {
+      setOpen(false)
+    }
+  }, [titleActive, autoExpand, autoCollapse, manual])
+  /** 思考区按帧逼近底部；只在内容增长时运行，空闲时不再空转 rAF。 */
+  const scrollThinking = useCallback(() => {
+    if (!titleActiveRef.current || !pinnedRef.current || followFrame.current) {
+      return
+    }
+    const step = () => {
+      const element = stepsRef.current
+      if (!element || !pinnedRef.current) {
+        followFrame.current = 0
+        return
+      }
+      const target = element.scrollHeight - element.clientHeight
+      const gap = target - element.scrollTop
+      if (gap <= 0.5) {
+        followFrame.current = 0
+        return
+      }
+      autoScrollAt.current = Date.now()
+      element.scrollTop = element.scrollTop + Math.max(0.5, Math.min(5, gap * 0.25))
+      followFrame.current = requestAnimationFrame(step)
+    }
+    followFrame.current = requestAnimationFrame(step)
+  }, [])
+  useEffect(() => {
+    if (!titleActive || !pinned) {
+      return
+    }
+    const content = stepsContentRef.current
+    if (!content) {
+      return
+    }
+    const observer = new ResizeObserver(scrollThinking)
+    observer.observe(content)
+    scrollThinking()
+    return () => {
+      observer.disconnect()
+      cancelAnimationFrame(followFrame.current)
+      followFrame.current = 0
+    }
+  }, [titleActive, pinned, scrollThinking])
   if (view.steps.length === 0 && !(message.thinking && streaming)) {
     return null
   }
@@ -75,31 +152,84 @@ export const ReplyArea = memo(function ReplyArea({
   const thinking = message.thinking ?? view.steps.some((step) => step.type === 'thinking')
   const title = thinking ? getAreaTitle(view, streaming, Date.now(), hasResponse) : null
   const stopped = !streaming && !hasResponse
+  const toggle = () => {
+    setManual(true)
+    setOpen((value) => !value)
+  }
+  const steps = (
+    <div
+      ref={stepsRef}
+      className={clsx(styles.steps, titleActive && styles.stepsStreaming)}
+      onScroll={(event) => {
+        // 自动滚动触发的 scroll 不算用户操作
+        if (Date.now() - autoScrollAt.current < 120) {
+          return
+        }
+        const element = event.currentTarget
+        setPinned(element.scrollTop + element.clientHeight >= element.scrollHeight - 8)
+      }}
+      onWheel={(event) => {
+        if (event.deltaY < 0) {
+          setPinned(false)
+        }
+      }}
+      onTouchStart={(event) => {
+        lastTouchY.current = event.touches[0]?.clientY ?? null
+      }}
+      onTouchMove={(event) => {
+        const y = event.touches[0]?.clientY
+        if (y !== undefined && lastTouchY.current !== null && y > lastTouchY.current) {
+          setPinned(false)
+        }
+        lastTouchY.current = y ?? null
+      }}
+    >
+      <div ref={stepsContentRef}>
+        {view.steps.map((step, index) => (
+          <StepItem
+            key={stepKey(step, index)}
+            step={step}
+            message={message}
+            sources={view.sources}
+            streaming={streaming}
+            isLast={index === view.steps.length - 1}
+          />
+        ))}
+      </div>
+    </div>
+  )
   return (
     <div className={styles.area}>
       {title ? (
-        <div className={styles.title} onClick={() => setOpen((value) => !value)}>
+        <div
+          className={styles.title}
+          role="button"
+          tabIndex={0}
+          aria-expanded={open}
+          onClick={toggle}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault()
+              toggle()
+            }
+          }}
+        >
           <span className={clsx(styles.titleIcon, stopped && styles.stoppedIcon)}>
             <IconThinkOutline16 />
           </span>
           <span className={clsx(styles.titleText, titleActive && styles.shimmer)}>{title}</span>
-          {open ? <IconChevronDownOutline14 /> : <IconChevronRightOutline14 />}
+          <span className={clsx(styles.chevron, open && styles.chevronOpen)}>
+            <IconChevronDownOutline14 />
+          </span>
         </div>
       ) : null}
-      {open || !title ? (
-        <div className={styles.steps}>
-          {view.steps.map((step, index) => (
-            <StepItem
-              key={stepKey(step, index)}
-              step={step}
-              message={message}
-              sources={view.sources}
-              streaming={streaming}
-              isLast={index === view.steps.length - 1}
-            />
-          ))}
+      {title ? (
+        <div className={clsx(styles.collapse, open && styles.collapseOpen)}>
+          <div className={styles.collapseInner}>{stepsMounted ? steps : null}</div>
         </div>
-      ) : null}
+      ) : (
+        steps
+      )}
     </div>
   )
 })

@@ -9,6 +9,30 @@
   border-left: 1px solid var(--dsw-alias-border-l2);
   color: var(--dsw-alias-label-primary);
   background: var(--dsw-alias-bg-base);
+  animation: search-panel-in 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.closing {
+  animation: search-panel-out 180ms ease-in forwards;
+}
+
+@keyframes search-panel-in {
+  from {
+    transform: translateX(24px);
+  }
+}
+
+@keyframes search-panel-out {
+  to {
+    transform: translateX(24px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel,
+  .closing {
+    animation: none;
+  }
 }
 
 .header {

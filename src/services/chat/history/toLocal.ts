@@ -221,13 +221,9 @@ const toAssistant = (message: ChatMessage): AssistantMessage => {
     search: message.search_enabled,
     prefix: false,
     status: replyStatus[message.status],
-    // 拒绝回复丢弃模型正文和思考，保留模板提示与工具步骤。
+    // 拒绝回复保留模型已经写出的正文和思考，只标记 stop_reason 供 UI 展示原始状态。
     ...(refused ? { stopReason: 'refusal' as const } : {}),
-    blocks: refused
-      ? blocks.filter(
-          (block) => block.type !== 'thinking' && (block.type !== 'text' || block.isTemplate)
-        )
-      : blocks,
+    blocks,
   }
 }
 

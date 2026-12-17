@@ -1,4 +1,15 @@
-import { createElement, memo, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
+import {
+  createContext,
+  createElement,
+  memo,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 import clsx from 'clsx'
 import type {
   BlockContent,
@@ -12,6 +23,9 @@ import { CitationLink } from '../search/CitationLink.js'
 import { CodeBlock } from './CodeBlock.js'
 import { ImageAsLink, Link } from './Link.js'
 import { InlineMath, MathBlock } from './MathFormula.js'
+
+/** 当前 Markdown 是否处于流式生成；文字增量据此做渐显 */
+const MarkdownStreamingContext = createContext(false)
 
 const Html = memo(function Html({ value }: { value: string }) {
   if (/^<br\s*\/?>$/i.test(value)) {
@@ -145,14 +159,124 @@ const MarkdownPhrasingContentItem = memo(function MarkdownPhrasingContentItem({
   }
 })
 
+/** 按 \n 拆行插 <br>：源文每个换行（含软换行）都渲染为视觉换行 */
+const buildPlainText = (text: string, nextKey: { current: number }): ReactNode[] => {
+  const result: ReactNode[] = []
+  const lines = text.split(/\r?\n/)
+  lines.forEach((line, index) => {
+    result.push(<span key={nextKey.current++}>{line}</span>)
+    if (index < lines.length - 1) {
+      result.push(<br key={nextKey.current++} />)
+    }
+  })
+  return result
+}
+
+/** 同时保留的待淡入片段数；更早的片段并回稳定文本，现场 span 数量保持常量 */
+const MAX_FADE_CHUNKS = 8
+
+type FadeChunk = { key: number; text: string }
+type StreamLine = { settled: string; live: FadeChunk[]; br: boolean }
+type StreamTextCache = {
+  source: string
+  lines: StreamLine[]
+  nextKey: { current: number }
+}
+
+const initialLines = (text: string): StreamLine[] => {
+  const lines = text.split(/\r?\n/)
+  return lines.map((line, index) => ({
+    settled: line,
+    live: [],
+    br: index < lines.length - 1,
+  }))
+}
+
+const renderStreamLines = (lines: StreamLine[]): ReactNode[] => {
+  const result: ReactNode[] = []
+  lines.forEach((line, index) => {
+    result.push(<span key={`s${index}`}>{line.settled}</span>)
+    for (const chunk of line.live) {
+      result.push(
+        <span key={`c${chunk.key}`} className="ds-stream-fade">
+          {chunk.text}
+        </span>
+      )
+    }
+    if (line.br) {
+      result.push(<br key={`b${index}`} />)
+    }
+  })
+  return result
+}
+
 // 按 \n 拆行插 <br>：源文每个换行（含软换行）都渲染为视觉换行
 const TextContent = memo(function TextContent({ children }: { children: string }) {
-  const result: ReactNode[] = []
-  children.split(/\r?\n/).forEach((line, index) => {
-    result.push(<span key={index + 's'}>{line}</span>, <br key={index + 'br'} />)
-  })
-  result.pop()
-  return result
+  const streaming = useContext(MarkdownStreamingContext)
+  const cacheRef = useRef<StreamTextCache | null>(null)
+  /** 段落停止增长后再并回稳定文本，避免已完成段落永久保留十几个动画 span。 */
+  const [, bump] = useState(0)
+  useEffect(() => {
+    if (!streaming) {
+      return
+    }
+    const timer = window.setTimeout(() => {
+      const cache = cacheRef.current
+      if (!cache) {
+        return
+      }
+      let changed = false
+      for (const line of cache.lines) {
+        if (line.live.length > 0) {
+          line.settled += line.live.map((chunk) => chunk.text).join('')
+          line.live = []
+          changed = true
+        }
+      }
+      if (changed) {
+        bump((value) => value + 1)
+      }
+    }, 240)
+    return () => window.clearTimeout(timer)
+  }, [children, streaming])
+
+  if (!streaming) {
+    cacheRef.current = null
+    return buildPlainText(children, { current: 0 })
+  }
+
+  let cache = cacheRef.current
+  if (!cache || !children.startsWith(cache.source)) {
+    // 首次出现或内容被整体替换：已有文字直接显示，后续增量才渐显。
+    cache = { source: children, lines: initialLines(children), nextKey: { current: 0 } }
+    cacheRef.current = cache
+    return renderStreamLines(cache.lines)
+  }
+  if (children !== cache.source) {
+    const delta = children.slice(cache.source.length)
+    let line = cache.lines[cache.lines.length - 1]
+    for (const piece of delta.split(/(\r?\n)/)) {
+      if (!piece) {
+        continue
+      }
+      if (piece === '\n' || piece === '\r\n') {
+        line.br = true
+        line = { settled: '', live: [], br: false }
+        cache.lines.push(line)
+      } else {
+        line.live.push({ key: cache.nextKey.current++, text: piece })
+        // 只让最新的 16 段保持独立，更早的并入稳定文本；span 不会越积越多。
+        while (line.live.length > MAX_FADE_CHUNKS) {
+          const shifted = line.live.shift()
+          if (shifted) {
+            line.settled += shifted.text
+          }
+        }
+      }
+    }
+    cache.source = children
+  }
+  return renderStreamLines(cache.lines)
 })
 
 const MarkdownBlockContentOrDefinitionContent = memo(
@@ -211,6 +335,47 @@ const MarkdownBlockContentOrDefinitionContent = memo(
     })
   }
 )
+
+/** 单个顶层块的渲染；AST 不变时直接跳过，流式更新只重绘正在增长的块。 */
+export const MarkdownBlock = memo(function MarkdownBlock({
+  ast,
+  loading,
+}: {
+  ast: Root
+  loading: boolean
+}) {
+  return (
+    <MarkdownBlockContentOrDefinitionContent
+      nodes={ast.children as Array<BlockContent | DefinitionContent>}
+      loading={loading}
+    />
+  )
+})
+
+/**
+ * 把多个独立解析的块按顺序放进同一个 Markdown 容器，保持原有块间距与兄弟选择器。
+ * 流式增长后的贴底交给消息列表的 ResizeObserver：这里不再在 layoutEffect 里
+ * 同步读 scrollHeight，避免每帧多一次强制布局。
+ */
+export const MarkdownDocument = memo(function MarkdownDocument({
+  blocks,
+  className,
+  loading = false,
+}: {
+  blocks: Root[]
+  className?: string
+  loading?: boolean
+}) {
+  return (
+    <MarkdownStreamingContext.Provider value={loading}>
+      <div className={clsx('ds-markdown', className)}>
+        {blocks.map((ast, index) => (
+          <MarkdownBlock key={index} ast={ast} loading={loading} />
+        ))}
+      </div>
+    </MarkdownStreamingContext.Provider>
+  )
+})
 
 export const MarkdownAstRenderer = memo(function MarkdownAstRenderer({
   ast,

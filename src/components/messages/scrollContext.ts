@@ -1,6 +1,21 @@
 import { createContext, useContext } from 'react'
 
-/** 渲染更新后请求滚到底部；用户上滑离开底部时由列表忽略 */
-export const ScrollToBottomContext = createContext<() => void>(() => {})
+export type ScrollState = {
+  /** 自动跟随模式下滚到底部；用户上滑后不强制拉回 */
+  scrollToBottom: () => void
+  /** 无条件滚到底部并恢复自动跟随（输入框“回到最新”按钮） */
+  forceScrollToBottom: () => void
+  /** 当前是否在底部附近 */
+  atBottom: boolean
+}
 
-export const useScrollToBottom = () => useContext(ScrollToBottomContext)
+const DEFAULT: ScrollState = {
+  scrollToBottom: () => {},
+  forceScrollToBottom: () => {},
+  atBottom: true,
+}
+
+/** 消息列表向输入框提供“回到最新”入口 */
+export const ScrollToBottomContext = createContext<ScrollState>(DEFAULT)
+
+export const useScrollState = () => useContext(ScrollToBottomContext)

@@ -3,6 +3,7 @@ import { findAndReplace } from 'mdast-util-find-and-replace'
 import { fromMarkdown } from 'mdast-util-from-markdown'
 import { gfmFromMarkdown } from 'mdast-util-gfm'
 import { mathFromMarkdown } from 'mdast-util-math'
+import { cjkFriendlyExtension } from 'micromark-extension-cjk-friendly'
 import { gfm } from 'micromark-extension-gfm'
 import { math } from 'micromark-extension-llm-math'
 import type { Source } from '../chat/view.js'
@@ -39,6 +40,9 @@ export function toMdAst(
     extensions: [
       // codeIndented 语法导致有前导空格的列表无法正常渲染
       { ...gfm(), disable: { null: ['codeIndented'] } },
+      // CommonMark 在 **“正文”** 前面紧贴中文时不会识别为加粗；这个扩展放宽 CJK 语气下的
+      // 强调定界规则，和 DS 端一致（正常英文/代码的解析规则不受影响）。
+      cjkFriendlyExtension(),
       math({ singleDollarTextMath: true }),
     ],
     mdastExtensions: [gfmFromMarkdown(), mathFromMarkdown()],

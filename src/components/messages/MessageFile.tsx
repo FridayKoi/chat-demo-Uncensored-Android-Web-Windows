@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { useState } from 'react'
+import { useState, type MouseEvent } from 'react'
 import { useTranslate } from '../../i18n/index.js'
 import { useUploads } from '../../services/attachments.js'
 import type { FileAttachment } from '../../services/chat/types.js'
@@ -7,6 +7,7 @@ import { IconPhotoErrorFill20, IconRefreshOutline16 } from '../base/icons.js'
 import { Tooltip } from '../base/Tooltip.js'
 import { FileCard } from '../files/FileCard.js'
 import { useFileView } from '../files/useFileView.js'
+import { ImageLightbox } from './ImageLightbox.js'
 import styles from './MessageFile.module.css'
 
 /** 历史或失效附件的补传状态：只在还没有 serverId 时显示 */
@@ -28,14 +29,20 @@ const useUploadState = (file: FileAttachment) =>
 export const MessageFile = ({
   file,
   onRetry,
+  large = false,
 }: {
   file: FileAttachment
   /** 本条消息补传失败且可重试时提供 */
   onRetry: (() => void) | null
+  /** 单张图片消息用自然比例大图；混排和草稿仍用缩略图 */
+  large?: boolean
 }) => {
   const t = useTranslate()
   const { image, url, link } = useFileView(file.id, file.name)
   const [failedUrl, setFailedUrl] = useState<string | null>(null)
+  const [viewer, setViewer] = useState<{
+    origin: { top: number; left: number; width: number; height: number }
+  } | null>(null)
   const upload = useUploadState(file)
   const uploading = upload?.status === 'uploading'
   const failed = upload?.status === 'error'
@@ -43,6 +50,20 @@ export const MessageFile = ({
   const errorText = failed ? t(upload.error.key, upload.error.params) : undefined
 
   const retry = retryable ? onRetry : null
+  const openViewer = (event: MouseEvent<HTMLButtonElement>) => {
+    if (!url) {
+      return
+    }
+    const rect = event.currentTarget.getBoundingClientRect()
+    setViewer({
+      origin: {
+        top: rect.top,
+        left: rect.left,
+        width: rect.width,
+        height: rect.height,
+      },
+    })
+  }
 
   if (image && url !== null) {
     const preview = url ? (
@@ -51,7 +72,12 @@ export const MessageFile = ({
           <IconPhotoErrorFill20 />
         </span>
       ) : (
-        <img src={url} alt={file.name} onError={() => setFailedUrl(url)} />
+        <img
+          src={url}
+          alt={file.name}
+          draggable={false}
+          onError={() => setFailedUrl(url)}
+        />
       )
     ) : null
 
@@ -112,14 +138,34 @@ export const MessageFile = ({
       )
     }
 
-    // 正常态：链接到原件
-    return link ? (
-      <a className={clsx(styles.image, styles.imageThumb)} {...link} title={file.name}>
-        {preview}
-      </a>
-    ) : (
-      // 原件还没加载出来（极短暂）
-      <div className={styles.image} />
+    // 正常态：点击查看大图；加载失败或原件还没读出来时不提供入口
+    if (!url || failedUrl === url) {
+      return (
+        <div className={clsx(styles.image, styles.imageThumb)} title={file.name}>
+          {preview}
+        </div>
+      )
+    }
+    return (
+      <>
+        <button
+          type="button"
+          className={clsx(styles.image, large ? styles.imageLarge : styles.imageThumb)}
+          aria-label={t('viewImage')}
+          title={file.name}
+          onClick={openViewer}
+        >
+          {preview}
+        </button>
+        {viewer ? (
+          <ImageLightbox
+            src={url}
+            alt={file.name}
+            origin={viewer.origin}
+            onClose={() => setViewer(null)}
+          />
+        ) : null}
+      </>
     )
   }
 

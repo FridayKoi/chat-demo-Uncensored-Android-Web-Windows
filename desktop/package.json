@@ -1,0 +1,48 @@
+{
+  "name": "dschat-desktop",
+  "productName": "DS Chat",
+  "version": "0.0.1",
+  "private": true,
+  "description": "DS Chat 桌面壳：加载 chat-demo 构建产物，通过主进程 HTTP 桥绕开浏览器 CORS。",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "sync": "node scripts/sync-dist.cjs",
+    "dist": "npm run sync && electron-builder --win"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.fridayc.dschat.desktop",
+    "productName": "DS Chat",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.cjs",
+      "build-icon.js",
+      "package.json",
+      "dist/**/*",
+      "build/icon.ico"
+    ],
+    "asar": true,
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        "portable",
+        "nsis"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "DS Chat"
+    }
+  }
+}

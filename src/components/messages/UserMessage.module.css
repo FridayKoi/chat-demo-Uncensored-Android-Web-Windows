@@ -28,16 +28,98 @@
 }
 
 .bubble {
+  position: relative;
   max-width: calc(100% - 88px);
   box-sizing: border-box;
   padding: 10px 16px;
   border-radius: 22px;
-  font-size: 16px;
-  line-height: 24px;
+  font-size: 14px;
+  line-height: 22px;
   color: var(--dsw-alias-label-primary);
   background-color: var(--dsw-specific-bubble);
   white-space: pre-wrap;
   word-break: break-word;
+}
+
+/* 超过约 7 行的用户消息默认折叠，max-height 与 TS 里的测量阈值保持一致 */
+.bubbleCollapsed {
+  max-height: 176px;
+  overflow: hidden;
+}
+
+.bubbleFade {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 44px;
+  background-color: var(--dsw-specific-bubble);
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 70%);
+  mask-image: linear-gradient(to bottom, transparent, #000 70%);
+  pointer-events: none;
+}
+
+/* 展开/收起共用外观，只差定位和箭头方向 */
+.toggleButton {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  color: var(--dsw-alias-label-secondary);
+  background-color: var(--dsw-alias-interactive-bg-hover-accent);
+  cursor: pointer;
+  pointer-events: auto;
+
+  /* 视觉 28px，实际触控范围 40px */
+  &::after {
+    content: '';
+    position: absolute;
+    inset: -6px;
+  }
+
+  &:hover {
+    background-color: var(--dsw-alias-interactive-bg-active);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--dsw-alias-brand-primary);
+    outline-offset: 2px;
+  }
+}
+
+.expandButton {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+}
+
+/* 展开后的收起按钮放在正文末尾；长消息滚动时吸附在列表可视区底部 */
+.collapseFooter {
+  position: sticky;
+  bottom: 8px;
+  display: flex;
+  justify-content: flex-end;
+  height: 28px;
+  margin-top: 8px;
+  /* 与输入框上方的“回到最新”按钮错开，避免两个圆形按钮叠在一起 */
+  padding-right: 26px;
+  pointer-events: none;
+}
+
+.flipIcon {
+  display: flex;
+
+  svg {
+    transform: rotate(180deg);
+    /* SVG 默认以 0,0 为原点旋转，必须改成 view-box 中心，否则图标会转出可视区 */
+    transform-origin: center;
+  }
 }
 
 @media not all and (min-width: 440px) {
@@ -90,8 +172,8 @@
   outline: none;
   resize: none;
   font: inherit;
-  font-size: 16px;
-  line-height: 24px;
+  font-size: 14px;
+  line-height: 22px;
   color: var(--dsw-alias-label-primary);
   background: transparent;
 }

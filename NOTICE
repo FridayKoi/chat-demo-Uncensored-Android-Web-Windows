@@ -1,0 +1,27 @@
+# NOTICE
+
+DS Chat is an unofficial fork of the open-source project
+[deepseek-ai/chat-demo](https://github.com/deepseek-ai/chat-demo).
+
+## Upstream
+
+- **deepseek-ai/chat-demo** — MIT License
+  Copyright (c) 2026 DeepSeek
+  https://github.com/deepseek-ai/chat-demo
+
+## This repository
+
+- Android shell, Windows desktop shell, modifications and documentation
+  Copyright (c) 2026 FridayKoi
+  Distributed under the MIT License (see LICENSE).
+
+## Third-party components
+
+Third-party packages used by this project (including Electron, electron-builder,
+React, rspack, zustand and others) are distributed under their respective
+licenses; see `package.json`, `pnpm-lock.yaml`, `desktop/package.json` and
+`desktop/package-lock.json` for details.
+
+DeepSeek and any other third-party names or marks are trademarks of their
+respective owners. This project is unofficial and is not affiliated with or
+endorsed by DeepSeek.

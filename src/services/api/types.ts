@@ -1,10 +1,11 @@
 /**
  * Messages API（Anthropic 兼容格式）协议类型，只取本应用用到的部分。
  * 文档：https://api-docs.deepseek.com/zh-cn/api/create-message
- * 声明 deepseek_web_search / deepseek_read_url 或设置 safety_check.level 为 high 时进入扩展模式。
+ * 声明 deepseek_web_search / deepseek_read_url 时进入扩展模式。
  */
 
-export type ChatModel = 'deepseek-flash' | 'deepseek-v4-pro'
+/** 模型名由服务商配置决定；官方常用值是 deepseek-flash / deepseek-v4-pro。 */
+export type ChatModel = string
 
 // ---------- 响应：内容块 ----------
 
@@ -134,6 +135,13 @@ export type FileBlockParam = {
   source: { type: 'file'; file_id: string }
 }
 
+/** OpenAI 协议：本地附件编码后的请求载荷，按 file_id 索引 */
+export type OpenAIFilePayload =
+  | { kind: 'image'; name: string; dataUrl: string }
+  | { kind: 'text'; name: string; text: string }
+
+export type OpenAIFilePayloadMap = ReadonlyMap<string, OpenAIFilePayload>
+
 /** 接口接受的调用块；历史只回传 kind 为 read_link 的调用 */
 export type ServerToolUseBlockParam = Pick<
   ServerToolUseBlock,
@@ -155,8 +163,6 @@ export type AssistantBlockParam =
 
 /** 末尾 assistant 自动触发继续生成，无需 prefix 字段 */
 export type MessageParam =
-  /** Chat Engine 扩展角色，位于对应 user 前；需服务端支持 latest_reminder。 */
-  | { role: 'latest_reminder'; content: string }
   | { role: 'user'; content: string | (FileBlockParam | TextBlockParam)[] }
   | { role: 'assistant'; content: AssistantBlockParam[] }
 
@@ -177,8 +183,11 @@ export type CreateMessageRequest = {
   system: string
   messages: MessageParam[]
   thinking: { type: 'enabled' | 'disabled' }
+  /** 仅在开启思考且服务商支持时发送；官方公开档位。 */
+  output_config?: {
+    effort: 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'ultra' | 'max'
+  }
   tools: (DeepseekWebSearchTool | DeepseekReadUrlTool)[]
-  safety_check: { level: 'high' }
   title?: { enabled: boolean }
 }
 
@@ -186,10 +195,11 @@ export type CreateMessageRequest = {
 
 export type StopReason = 'end_turn' | 'max_tokens' | 'tool_use' | 'refusal'
 
-export type StopDetails = { type: 'refusal'; category: null; explanation: null }
+/** explanation 可能带图片审核等具体说明，例如被拦截的图片位置。 */
+export type StopDetails = { type: 'refusal'; category: null; explanation: string | null }
 
 export type MessageUsage = {
-  /** 未命中缓存的输入 Token */
+  /** Anthropic：未命中缓存的输入 Token；OpenAI：prompt_tokens（已包含缓存命中部分） */
   input_tokens: number
   cache_creation_input_tokens: number
   cache_read_input_tokens: number
@@ -197,6 +207,10 @@ export type MessageUsage = {
   output_tokens: number
   /** 仅当 message_delta 中有对外输出的搜索结果块时出现 */
   server_tool_use?: { web_search_requests: number; tool_search: number }
+  /** 归一化后的总输入 Token（Anthropic 含缓存读写；OpenAI 为 prompt_tokens） */
+  total_input_tokens?: number
+  /** 归一化后的缓存命中输入 Token */
+  cached_input_tokens?: number
 }
 
 /** content_block_start 携带的初始内容块；工具块已是完整内容 */

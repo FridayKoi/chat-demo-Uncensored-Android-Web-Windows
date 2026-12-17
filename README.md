@@ -1,75 +1,113 @@
-# chat-demo
+# DS Chat
 
-English | [简体中文](README.zh-CN.md)
+基于 DeepSeek 官方开源项目 [chat-demo](https://github.com/deepseek-ai/chat-demo) 修改而来的非官方开源聊天客户端：**Android 端为主**，Web 与 Windows（Electron 壳）为附带适配，尽可能对齐 DeepSeek 官方 App 的简洁风格。
 
-A static chat demo powered by the DeepSeek API. No application backend is required: the browser connects directly to the configured API service.
+> 非官方项目，与 DeepSeek（深度求索）无关联，也未获其背书。内容由 AI 生成，请仔细甄别并合规使用。
 
-You can [try the app online](https://deepseek-ai.github.io/chat-demo/) or download the archive from [Releases](https://github.com/deepseek-ai/deepseek-chat-demo/releases), extract it, and double-click `index.html` to use it locally without installation or a build. Enter your API key in Settings before your first chat.
+## 平台支持
 
-## Getting started
+| 平台 | 支持程度 | 说明 |
+| --- | --- | --- |
+| **Android** | **主力维护** | 主要开发与测试目标，功能与问题优先处理；包含原生 WebView 壳、输入法跟随、预测性返回手势、文件导入导出、触感反馈等。 |
+| Web | 附带适配 | 可直接作为静态站点运行，也可能存在较明显的问题且不一定能及时处理。 |
+| Windows | 附带适配 | `desktop/` 下的 Electron 桌面壳，可能存在较明显的问题且不一定能及时处理。 |
 
-Install Node.js 22.12+ and pnpm, then run:
+## 功能
 
-```sh
-git clone https://github.com/deepseek-ai/chat-demo.git
-cd chat-demo
-pnpm install
-pnpm dev
+- 简洁的官方风格界面，支持深浅色主题、简体中文 / English、移动端与桌面端布局
+- 多服务商：Anthropic 兼容 / OpenAI 兼容（Chat Completions 与 Responses，自动识别并回退）
+- 深度思考、思考强度档位、思考参数自动映射、服务商额外请求体（JSON）
+- 联网搜索、链接阅读、附件上传、朗读（TTS）
+- Markdown、代码高亮、KaTeX 公式、Mermaid 图表
+- 多对话、分支切换、置顶、归档、多选管理、搜索、历史导入导出
+- 本地优先：无账号、无后端、无统计埋点；API Key 与聊天数据只保存在本机
+- 系统提示词完全可自定义；客户端不内置内容过滤，模型输出与审核由你配置的服务商决定（本项目不提供越狱提示词）
+
+## 联网搜索与朗读（TTS）说明
+
+- **智能搜索**（联网搜索 / 读链接）和**朗读（TTS）**固定使用你配置的 **DeepSeek 官方服务商**（`api.deepseek.com`，Anthropic 兼容协议）及其 API Key，**不走当前聊天模型**。本项目没有另外配置独立的搜索或 TTS 服务。
+- 因此服务商设置里需要保留一个可用的 DeepSeek 官方服务商并填好 Key；即使你当前用其他 OpenAI / Anthropic 兼容服务商聊天，搜索和朗读也会消耗这个 DeepSeek 官方 Key 的额度。
+- 如果只配置了第三方中转或通用 Anthropic 服务商、没有可用的 DeepSeek 官方服务商：智能搜索开关会不可用（按钮提示需要 DeepSeek 官方服务商），朗读会失败。
+- 联网搜索是否触发还会按问题内容本地预判（闲聊、代码、写作等不会触发）；用第三方模型聊天时，联网搜索先由 DeepSeek 官方服务商完成，再把结果注入当前对话上下文。
+- 朗读使用 DeepSeek `/v1/tools/tts`（音色 `stella` / `tide`），可用性和计费以 DeepSeek 官方规则为准。
+
+## 项目结构
+
+```text
+.
+├── src/                  # Web 前端源码（沿用 chat-demo 结构）
+├── package.json          # Web 构建与依赖
+├── android/              # Android 原生壳（主力端）
+│   ├── app/              # Android 应用模块
+│   └── README.md         # Android 开发与改动说明
+├── desktop/              # Windows Electron 桌面壳（附带）
+│   └── README.md         # 桌面壳构建与打包说明
+├── PRIVACY.md            # 隐私政策
+├── DISCLAIMER.md         # 免责声明
+├── NOTICE                # 上游与第三方署名
+└── LICENSE               # MIT License
 ```
 
-Open http://localhost:8090.
+`android/app/src/main/assets/public/` 内已同步一份 Web 构建产物，直接用 Android Studio 打开 `android/` 即可构建；修改 Web 源码后需要重新构建并同步。
 
-To build the static site:
+## 下载
+
+请前往 [Releases](../../releases) 下载 APK / Windows 安装包。本仓库不提交构建产物。
+
+## 构建
+
+### Web
 
 ```sh
+pnpm install
 pnpm build
 ```
 
-The output is written to `dist/`. Deploy it to a static web server or open `dist/index.html` directly. Opening the file directly requires browser support for storage on `file://` pages and an API service that permits their cross-origin requests.
+产物输出到仓库根目录的 `dist/`。
 
-## Features
+### Android
 
-- Multiple conversations with automatic titles, renaming, and deletion; edit prompts, regenerate replies, and switch between message branches.
-- Streaming replies, deep thinking, smart search, link reading, and source citations; stop generation or continue eligible replies.
-- Upload, paste, or drag and drop attachments; use voice input and read replies aloud. A live audio spectrum appears in the first row of the input area while recording on mobile.
-- Markdown, syntax highlighting, KaTeX math, and Mermaid diagrams.
-- Simplified Chinese and English, light and dark themes, mobile layouts, location settings, and chat history import and export.
+需要 JDK 25 与 Android SDK。签名配置放在 `android/keystore.properties`（从 `android/keystore.properties.example` 复制填写，该文件不入库）。
 
-## Data and storage
+```powershell
+# 1. 构建 Web 并同步到 Android assets（仓库已附带一份产物，改 Web 后才需要）
+pnpm install
+pnpm build
+Remove-Item -Recurse -Force android/app/src/main/assets/public
+Copy-Item -Recurse dist android/app/src/main/assets/public
 
-Your API key and settings are stored in the browser's localStorage. Conversations and original attachments are stored in IndexedDB. Local data is isolated by browser profile and site origin. Sending messages, uploading attachments, and using speech features sends the relevant content to the configured API service.
-
-History import and export in Settings use ZIP archives. After confirmation and successful validation, importing replaces all local conversations and attachments. Exports include conversations and locally available original images, but exclude API keys, settings, and original non-image attachments. See the [history import/export documentation (Chinese)](src/services/chat/history/README.md) for the archive format and preservation details.
-
-Settings → Data → Delete all chats clears all local conversations, original attachments, and unsent drafts after confirmation. It stops ongoing replies and returns to a new chat. Your API key and settings are preserved; files already uploaded to the API service are not deleted.
-
-## Development
-
-| Command       | Description                  |
-| ------------- | ---------------------------- |
-| `pnpm dev`    | Start the development server |
-| `pnpm build`  | Build into `dist/`           |
-| `pnpm type`   | Run TypeScript type checks   |
-| `pnpm lint`   | Lint with oxlint             |
-| `pnpm format` | Format with oxfmt            |
-
-[rspack.config.ts](rspack.config.ts) uses `https://api.deepseek.com` by default. Use `createConfig({ apiOrigin, devServer })` to customize the API origin and development server proxy.
-
-Chat uses `deepseek-flash` by default through Anthropic-compatible Messages / Files APIs. Speech features use ASR / TTS endpoints. Requests include extensions for search, link reading, titles, and `latest_reminder`, so the configured service must support the corresponding capabilities. Supported attachment formats are determined by server-side validation.
-
-```text
-src/
-  app/                 Application layout, themes, and global styles
-  components/          Chat, settings, Markdown, and other UI components
-  i18n/                English and Chinese translations
-  services/
-    api/               API requests, SSE, and protocol types
-    chat/              Conversations, message branches, storage, and history import/export
-    markdown/          Markdown parsing, syntax highlighting, and diagrams
-    speech/            Audio recording and read-aloud playback
-  utils/               Shared utilities
+# 2. 构建 APK
+cd android
+.\gradlew.bat :app:assembleRelease
 ```
 
-## License
+产物位于 `android/app/build/outputs/apk/release/app-release.apk`。没有 `keystore.properties` 时可以构建 debug 包：`.\gradlew.bat :app:assembleDebug`。
 
-[MIT](LICENSE). The build copies the license to `dist/LICENSE`; include it when distributing the app. Third-party dependencies are subject to their own licenses.
+### Windows（Electron 壳）
+
+```powershell
+cd desktop
+npm install
+npm start          # 开发运行，自动读取仓库根目录 dist/
+npm run dist       # 打包 portable + NSIS 安装包到 desktop/release/
+```
+
+## 版本
+
+- Android：`1.0.0`（versionCode `1`）
+- Web / Windows：`0.0.1`
+
+## 文档与声明
+
+- [隐私政策](PRIVACY.md)
+- [免责声明](DISCLAIMER.md)
+- [开源许可](LICENSE) / [NOTICE](NOTICE)
+- [Android 开发与改动说明](android/README.md)
+- [Windows 桌面壳说明](desktop/README.md)
+
+## 致谢
+
+- [deepseek-ai/chat-demo](https://github.com/deepseek-ai/chat-demo)（MIT License）— 上游 Web 前端
+- Electron、React、rspack 等开源项目及其依赖
+
+作者 GitHub：[FridayKoi](https://github.com/FridayKoi)

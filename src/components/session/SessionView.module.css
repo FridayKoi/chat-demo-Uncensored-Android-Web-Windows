@@ -29,6 +29,36 @@
   margin-left: 113px;
 }
 
+.promptButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  max-width: 220px;
+  height: 32px;
+  margin-left: 8px;
+  padding: 0 10px;
+  overflow: hidden;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 16px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 12px;
+  line-height: 18px;
+  cursor: pointer;
+
+  span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &:hover {
+    background-color: var(--dsw-alias-interactive-bg-hover);
+  }
+}
+
 .inputContainer {
   position: sticky;
   bottom: 0;
@@ -51,20 +81,35 @@
 
 .caveat {
   width: 100%;
-  padding: 6px 0;
-  font-size: 11px;
-  line-height: 16px;
+  padding: 2px 0 0;
+  font-size: 10px;
+  line-height: 12px;
   text-align: center;
   color: var(--dsw-alias-label-tertiary);
+  opacity: 0.45;
   user-select: none;
 }
 
+/* 消息列表必须受会话页高度约束；桌面和移动端都要 flex，否则长会话会把页面撑高。 */
+.contentShift {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
 @media not all and (min-width: 768px) {
+  .contentShift {
+    transform: translate3d(0, calc(-1 * var(--ime-offset, 0px)), 0);
+    will-change: transform;
+  }
+
   .inputContainer {
     position: relative;
     bottom: auto;
     flex-shrink: 0;
     margin: 0 auto;
-    padding-bottom: env(safe-area-inset-bottom);
+    /* 用启动时量好的常量，键盘弹出时 safe-area 变成 0 也不会让输入框先向下一跳 */
+    padding-bottom: max(6px, calc(var(--safe-bottom, env(safe-area-inset-bottom)) - 8px));
   }
 }

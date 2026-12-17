@@ -2,7 +2,7 @@ import { useTranslate } from '../../i18n/index.js'
 import clsx from 'clsx'
 import { memo, useLayoutEffect, useRef, useState } from 'react'
 import { useIsMobile } from '../../app/viewport.js'
-import { IconEditOutline16 } from '../base/icons.js'
+import { IconChevronDownOutline14, IconEditOutline16 } from '../base/icons.js'
 import { getFileViewType, isImage } from '../../services/attachments.js'
 import { editMessage, retryUpload } from '../../services/chat/store.js'
 import { stopReadAloud } from '../../services/speech/readAloud.js'
@@ -19,6 +19,9 @@ import { MessageFile } from './MessageFile.js'
 import { CopyButton } from './CopyButton.js'
 import styles from './UserMessage.module.css'
 
+/** 折叠后的最大高度：约 7 行正文（22px 行高）+ 上下 10px 内边距，需与 CSS 的 max-height 一致 */
+const COLLAPSED_BUBBLE_HEIGHT = 176
+
 export const UserMessage = memo(function UserMessage({
   sessionId,
   message,
@@ -28,6 +31,7 @@ export const UserMessage = memo(function UserMessage({
   busy,
   versions,
   onSelectVersion,
+  onStopFollowing,
 }: {
   sessionId: string
   message: UserMessageType
@@ -38,13 +42,20 @@ export const UserMessage = memo(function UserMessage({
   busy: boolean
   versions: MessageVersions
   onSelectVersion: SelectMessageVersion
+  /** 展开长消息前暂停列表自动贴底，避免内容增高把视图拉走 */
+  onStopFollowing: () => void
 }) {
   const t = useTranslate()
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(message.content)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
+  // 长用户消息默认折叠；是否超过阈值由实际高度测量得出，展开后可用吸底按钮收起
+  const [collapsible, setCollapsible] = useState(false)
+  const [collapsed, setCollapsed] = useState(false)
+  const bubbleRef = useRef<HTMLDivElement>(null)
   const isMobile = useIsMobile()
   const canSend = !busy && (draft.trim() !== '' || message.files.length > 0)
+  const singleImage = message.files.length === 1 && isImage(getFileViewType(message.files[0].name))
 
   useLayoutEffect(() => {
     const textarea = textareaRef.current
@@ -54,6 +65,23 @@ export const UserMessage = memo(function UserMessage({
     }
   }, [editing, draft])
 
+  useLayoutEffect(() => {
+    if (editing) {
+      return
+    }
+    const bubble = bubbleRef.current
+    if (!bubble || !message.content) {
+      setCollapsible(false)
+      setCollapsed(false)
+      return
+    }
+    // 折叠只是限制 max-height，scrollHeight 仍是完整内容高度。
+    // 在 layout effect 里先量再折叠，React 会在绘制前完成状态更新，不会闪出整段长消息。
+    const nextCollapsible = bubble.scrollHeight > COLLAPSED_BUBBLE_HEIGHT
+    setCollapsible(nextCollapsible)
+    setCollapsed(nextCollapsible)
+  }, [editing, message.content])
+
   const sendEdit = () => {
     if (canSend && ensureApiKey() && editMessage(sessionId, message.id, draft.trim())) {
       stopReadAloud()
@@ -62,7 +90,7 @@ export const UserMessage = memo(function UserMessage({
   }
 
   return (
-    <div className={clsx(styles.container, isFirst && styles.isFirst)}>
+    <div className={clsx(styles.container, isFirst && styles.isFirst)} data-message-id={message.id}>
       {message.files.length > 0 ? (
         <div
           className={clsx(
@@ -75,6 +103,7 @@ export const UserMessage = memo(function UserMessage({
             <MessageFile
               key={file.id}
               file={file}
+              large={singleImage}
               onRetry={retryUploadId ? () => retryUpload(sessionId, retryUploadId) : null}
             />
           ))}
@@ -114,7 +143,48 @@ export const UserMessage = memo(function UserMessage({
         </div>
       ) : (
         <>
-          {message.content ? <div className={styles.bubble}>{message.content}</div> : null}
+          {message.content ? (
+            <div
+              ref={bubbleRef}
+              className={clsx(styles.bubble, collapsed && styles.bubbleCollapsed)}
+            >
+              {message.content}
+              {collapsible && collapsed ? (
+                <>
+                  <div className={styles.bubbleFade} aria-hidden="true" />
+                  <button
+                    type="button"
+                    className={clsx(styles.toggleButton, styles.expandButton)}
+                    aria-label={t('expandMessage')}
+                    onClick={() => {
+                      // 先暂停贴底，内容变高时列表保持当前阅读位置
+                      onStopFollowing()
+                      setCollapsed(false)
+                    }}
+                  >
+                    <IconChevronDownOutline14 />
+                  </button>
+                </>
+              ) : null}
+              {collapsible && !collapsed ? (
+                <div className={styles.collapseFooter}>
+                  <button
+                    type="button"
+                    className={styles.toggleButton}
+                    aria-label={t('collapseMessage')}
+                    onClick={() => {
+                      onStopFollowing()
+                      setCollapsed(true)
+                    }}
+                  >
+                    <span className={styles.flipIcon}>
+                      <IconChevronDownOutline14 />
+                    </span>
+                  </button>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
           <div className={styles.bottom}>
             <div className={clsx(styles.actions, isLast && styles.alwaysShow)}>
               {message.content ? <CopyButton text={message.content} /> : null}

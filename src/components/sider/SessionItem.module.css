@@ -6,14 +6,20 @@
   height: 40px;
   padding: 9px 6px 9px 10px;
   border-radius: 12px;
-  font-size: 14px;
+  /* 侧栏字号固定视觉尺寸：字体档位只放大对话内容，列表不跟着膨胀 */
+  font-size: calc(14px / var(--ui-zoom, 1));
   line-height: 22px;
   color: var(--dsw-alias-label-primary);
   cursor: pointer;
+  user-select: none;
 
   &.active {
     background-color: var(--dsw-specific-sidebar-nav-item-active-accent);
     color: var(--dsw-alias-brand-primary-invert);
+  }
+
+  &.selected {
+    background-color: var(--dsw-specific-sidebar-nav-item-active-accent);
   }
 
   @media (hover: hover) {
@@ -39,6 +45,49 @@
   line-height: 18px;
 }
 
+.pinMark {
+  display: inline-flex;
+  flex-shrink: 0;
+  margin-right: 4px;
+  color: var(--dsw-alias-brand-text);
+
+  svg {
+    width: 13px;
+    height: 13px;
+  }
+}
+
+.check {
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 18px;
+  height: 18px;
+  margin-right: 8px;
+  border: 1.5px solid var(--dsw-alias-border-l2);
+  border-radius: 50%;
+  color: transparent;
+  /* 圆圈上按住滑动用于连续多选，不触发列表滚动 */
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+
+  /* 扩大可触控范围，18px 圆点单手不好按 */
+  &::after {
+    content: '';
+    position: absolute;
+    inset: -8px;
+  }
+}
+
+.checked {
+  border-color: transparent;
+  background-color: var(--dsw-alias-brand-text);
+  color: var(--dsw-static-neutral-bluish-00);
+}
+
 .action {
   display: none;
   flex-shrink: 0;
@@ -55,7 +104,7 @@
   background-color: var(--dsw-specific-input-major);
   color: var(--dsw-alias-label-primary);
   font: inherit;
-  font-size: 14px;
+  font-size: calc(14px / var(--ui-zoom, 1));
   outline: none;
 }
 
@@ -70,7 +119,7 @@
     height: 44px;
     padding: 11px 6px 11px 12px;
     border-radius: 16px;
-    font-size: 16px;
+    font-size: calc(14px / var(--ui-zoom, 1));
   }
 
   .title {
@@ -81,6 +130,6 @@
     height: 44px;
     padding: 0 12px;
     border-radius: 16px;
-    font-size: 16px;
+    font-size: calc(14px / var(--ui-zoom, 1));
   }
 }

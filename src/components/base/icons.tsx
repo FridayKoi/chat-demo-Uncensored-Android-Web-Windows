@@ -213,6 +213,19 @@ export const IconMenuOutline20 = () => (
   </svg>
 )
 
+export const IconArrowLeftOutline20 = () => (
+  <svg width={20} height={20} viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <path
+      d="M8.75 4.5L3.25 10L8.75 15.5"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    <path d="M3.75 10H16.75" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+  </svg>
+)
+
 export const IconNewChatOutline20 = () => (
   <svg width={20} height={20} viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
     <path
@@ -238,6 +251,20 @@ export const IconPaperclipOutline16 = () => (
     <path
       d="M5.5498 9.75V5H6.9502V9.75C6.9502 10.3299 7.4201 10.7998 8 10.7998C8.5799 10.7998 9.0498 10.3299 9.0498 9.75V4.5C9.0498 2.9536 7.7964 1.7002 6.25 1.7002C4.7036 1.7002 3.4502 2.9536 3.4502 4.5V9.75C3.4502 12.2629 5.4871 14.2998 8 14.2998C10.5129 14.2998 12.5498 12.2629 12.5498 9.75V4H13.9502V9.75C13.9502 13.0361 11.2861 15.7002 8 15.7002C4.71391 15.7002 2.0498 13.0361 2.0498 9.75V4.5C2.04981 2.1804 3.9304 0.299806 6.25 0.299805C8.5696 0.299805 10.4502 2.1804 10.4502 4.5V9.75C10.4502 11.1031 9.3531 12.2002 8 12.2002C6.6469 12.2002 5.5498 11.1031 5.5498 9.75Z"
       fill="currentColor"
+    />
+  </svg>
+)
+
+export const IconBranchOutline16 = () => (
+  <svg width={16} height={16} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <circle cx="4.2" cy="3.4" r="1.6" stroke="currentColor" strokeWidth="1.3" />
+    <circle cx="4.2" cy="12.6" r="1.6" stroke="currentColor" strokeWidth="1.3" />
+    <circle cx="11.8" cy="8" r="1.6" stroke="currentColor" strokeWidth="1.3" />
+    <path
+      d="M4.2 5v6M5.8 3.4H8a4 4 0 0 1 4 4v0.6"
+      stroke="currentColor"
+      strokeWidth="1.3"
+      strokeLinecap="round"
     />
   </svg>
 )
@@ -415,6 +442,17 @@ export const IconLinkOutline16 = () => (
   </svg>
 )
 
+export const IconInfoOutline16 = () => (
+  <svg width={16} height={16} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <path
+      d="M8 1.5C4.41015 1.5 1.5 4.41015 1.5 8C1.5 11.5899 4.41015 14.5 8 14.5C11.5899 14.5 14.5 11.5899 14.5 8C14.5 4.41015 11.5899 1.5 8 1.5ZM0.5 8C0.5 3.85786 3.85786 0.5 8 0.5C12.1421 0.5 15.5 3.85786 15.5 8C15.5 12.1421 12.1421 15.5 8 15.5C3.85786 15.5 0.5 12.1421 0.5 8Z"
+      fill="currentColor"
+    />
+    <path d="M8.75 7V11.5H7.25V7H8.75Z" fill="currentColor" />
+    <circle cx="8" cy="4.75" r="1" fill="currentColor" />
+  </svg>
+)
+
 export const IconRightUpOutline14 = () => (
   <svg width={8} height={14} viewBox="0 0 8 14" fill="none" xmlns="http://www.w3.org/2000/svg">
     <path
@@ -434,6 +472,44 @@ export const IconSearchOutline16 = () => (
       d="M15.6991 14.7513L14.7792 15.6712L11.3974 12.2894L12.3173 11.3694L15.6991 14.7513Z"
       fill="currentColor"
     />
+  </svg>
+)
+
+export const IconSearchOutline20 = () => (
+  <svg width={20} height={20} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <path
+      d="M11.748 6.7028C11.748 3.90104 9.47653 1.62976 6.6748 1.62956C3.87291 1.62956 1.60156 3.90091 1.60156 6.7028C1.60176 9.50453 3.87304 11.776 6.6748 11.776C9.47641 11.7759 11.7479 9.50441 11.748 6.7028ZM13.0479 6.7028C13.0477 10.2224 10.1944 13.0757 6.6748 13.0759C3.15507 13.0759 0.300977 10.2225 0.300781 6.7028C0.300781 3.18294 3.15494 0.328781 6.6748 0.328781C10.1945 0.328977 13.0479 3.18307 13.0479 6.7028Z"
+      fill="currentColor"
+    />
+    <path
+      d="M15.6991 14.7513L14.7792 15.6712L11.3974 12.2894L12.3173 11.3694L15.6991 14.7513Z"
+      fill="currentColor"
+    />
+  </svg>
+)
+
+export const IconEyeOutline16 = () => (
+  <svg width={16} height={16} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <path
+      d="M1.4 8s2.35-4.1 6.6-4.1S14.6 8 14.6 8s-2.35 4.1-6.6 4.1S1.4 8 1.4 8Z"
+      stroke="currentColor"
+      strokeWidth="1.35"
+      strokeLinejoin="round"
+    />
+    <circle cx="8" cy="8" r="1.9" stroke="currentColor" strokeWidth="1.35" />
+  </svg>
+)
+
+export const IconEyeOffOutline16 = () => (
+  <svg width={16} height={16} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <path
+      d="M1.4 8s2.35-4.1 6.6-4.1 6.6 4.1 6.6 4.1-2.35 4.1-6.6 4.1S1.4 8 1.4 8Z"
+      stroke="currentColor"
+      strokeWidth="1.35"
+      strokeLinejoin="round"
+    />
+    <circle cx="8" cy="8" r="1.9" stroke="currentColor" strokeWidth="1.35" />
+    <path d="m2.2 2.2 11.6 11.6" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" />
   </svg>
 )
 
@@ -530,7 +606,70 @@ export const IconPhotoErrorFill20 = () => (
   </svg>
 )
 
-/** 错误提示图标：圆环 + 感叹号，颜色跟随 currentColor */
+/** 字体大小：一大一小两个 A */
+export const IconFontOutline16 = () => (
+  <svg width={16} height={16} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <path
+      d="M2.5 12.5L6.15 3.5L9.8 12.5M3.75 9.25H8.55"
+      stroke="currentColor"
+      strokeWidth="1.2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    <path
+      d="M10.6 12.5V3.5L14.1 12.5"
+      stroke="currentColor"
+      strokeWidth="1.2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+)
+
+/** 朗读音色：扬声器 + 声波 */
+export const IconSpeakerOutline16 = () => (
+  <svg width={16} height={16} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <path
+      d="M2.5 6.25H4.9L8.4 3.25V12.75L4.9 9.75H2.5V6.25Z"
+      stroke="currentColor"
+      strokeWidth="1.2"
+      strokeLinejoin="round"
+    />
+    <path
+      d="M10.6 5.5C11.35 6.12 11.8 7.02 11.8 8C11.8 8.98 11.35 9.88 10.6 10.5M12.4 3.7C13.65 4.78 14.4 6.32 14.4 8C14.4 9.68 13.65 11.22 12.4 12.3"
+      stroke="currentColor"
+      strokeWidth="1.2"
+      strokeLinecap="round"
+    />
+  </svg>
+)
+
+/** 系统提示词：对话气泡 + 文本行 */
+export const IconPromptOutline16 = () => (
+  <svg width={16} height={16} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <path
+      d="M3 3.5H13V10.5H8.2L5.2 13.2V10.5H3V3.5Z"
+      stroke="currentColor"
+      strokeWidth="1.2"
+      strokeLinejoin="round"
+    />
+    <path d="M5.5 6.25H10.5" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
+    <path d="M5.5 8.25H8.5" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
+  </svg>
+)
+export const IconPromptOutline20 = () => (
+  <svg width={20} height={20} viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <path
+      d="M3.75 4.25H16.25V13H10.25L6.5 16.25V13H3.75V4.25Z"
+      stroke="currentColor"
+      strokeWidth="1.4"
+      strokeLinejoin="round"
+    />
+    <path d="M6.75 7.5H13.25" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+    <path d="M6.75 10H10.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+  </svg>
+)
+
 export const IconToastError16 = () => (
   <svg width={16} height={16} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
     <path
@@ -541,5 +680,105 @@ export const IconToastError16 = () => (
       d="M7.383 8.4c.013.406.222.61.624.61.388 0 .587-.204.597-.61l.11-3.373a.603.603 0 0 0-.194-.492.728.728 0 0 0-.527-.202.718.718 0 0 0-.52.195.622.622 0 0 0-.188.5l.098 3.371zM7.424 11.098a.849.849 0 0 0 .583.215.83.83 0 0 0 .569-.215.7.7 0 0 0 .243-.548.7.7 0 0 0-.243-.548.815.815 0 0 0-.569-.215.834.834 0 0 0-.583.222.701.701 0 0 0-.236.54c0 .218.079.4.236.549z"
       fill="currentColor"
     />
+  </svg>
+)
+
+export const IconPinOutline16 = () => (
+  <svg width={16} height={16} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <path
+      d="M9.5 1.75 14.25 6.5l-1.6.35a2.5 2.5 0 0 0-1.31.69L9.8 9.08a2.5 2.5 0 0 0-.7 1.66l-.05 1.62a1 1 0 0 1-1.7.66l-4.37-4.37a1 1 0 0 1 .66-1.7l1.62-.05a2.5 2.5 0 0 0 1.66-.7l1.54-1.54a2.5 2.5 0 0 0 .69-1.31L9.5 1.75z"
+      stroke="currentColor"
+      strokeWidth="1.4"
+      strokeLinejoin="round"
+    />
+    <path d="M2.4 13.6 6 10" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+  </svg>
+)
+
+export const IconArchiveOutline16 = () => (
+  <svg width={16} height={16} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <rect x="1.75" y="3" width="12.5" height="3.2" rx="1" stroke="currentColor" strokeWidth="1.4" />
+    <path
+      d="M2.9 6.2v6.05A1.75 1.75 0 0 0 4.65 14h6.7A1.75 1.75 0 0 0 13.1 12.25V6.2"
+      stroke="currentColor"
+      strokeWidth="1.4"
+      strokeLinejoin="round"
+    />
+    <path d="M6.15 9h3.7" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+  </svg>
+)
+
+export const IconSelectOutline16 = () => (
+  <svg width={16} height={16} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <rect
+      x="1.75"
+      y="1.75"
+      width="12.5"
+      height="12.5"
+      rx="3.25"
+      stroke="currentColor"
+      strokeWidth="1.4"
+    />
+    <path
+      d="M5 8.2 7.1 10.3 11 5.6"
+      stroke="currentColor"
+      strokeWidth="1.4"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+)
+
+export const IconPlusOutline20 = () => (
+  <svg width={20} height={20} viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <circle cx="10" cy="10" r="7.5" stroke="currentColor" strokeWidth="1.5" />
+    <path d="M10 6.5v7M6.5 10h7" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+  </svg>
+)
+
+export const IconCameraOutline24 = () => (
+  <svg width={24} height={24} viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <path
+      d="M4.5 7.5h2.2l1.1-2h8.4l1.1 2h2.2a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17V9a1.5 1.5 0 0 1 1.5-1.5Z"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinejoin="round"
+    />
+    <circle cx="12" cy="12.7" r="3.4" stroke="currentColor" strokeWidth="1.5" />
+  </svg>
+)
+
+export const IconGalleryOutline24 = () => (
+  <svg width={24} height={24} viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <rect
+      x="3.25"
+      y="4.25"
+      width="17.5"
+      height="15.5"
+      rx="3"
+      stroke="currentColor"
+      strokeWidth="1.5"
+    />
+    <circle cx="8.4" cy="9.2" r="1.45" stroke="currentColor" strokeWidth="1.5" />
+    <path
+      d="m5.6 17 4.3-4.3a1.6 1.6 0 0 1 2.25 0l1.15 1.15 2-2a1.6 1.6 0 0 1 2.26 0l1.9 1.9"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+)
+
+export const IconFileOutline24 = () => (
+  <svg width={24} height={24} viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <path
+      d="M13.5 3.5H7.25A2.25 2.25 0 0 0 5 5.75v12.5a2.25 2.25 0 0 0 2.25 2.25h9.5A2.25 2.25 0 0 0 19 18.25V9l-5.5-5.5Z"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinejoin="round"
+    />
+    <path d="M13.5 3.5V9H19" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+    <path d="M8.5 13h7M8.5 16.5h5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
   </svg>
 )

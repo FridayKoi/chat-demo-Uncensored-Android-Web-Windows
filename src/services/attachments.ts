@@ -13,6 +13,42 @@ import { ACCEPT_FILE_EXTS } from './uploadExts.js'
 export const ACCEPTED_EXTS = ACCEPT_FILE_EXTS
 /** 选择文件对话框的过滤条件 */
 export const ACCEPT = ACCEPTED_EXTS.map((ext) => `.${ext}`).join(',')
+
+/** OpenAI 协议可直接用 image_url 发送的位图格式 */
+const OPENAI_IMAGE_EXTS = new Set(['png', 'jpg', 'jpeg', 'webp', 'gif'])
+
+/** OpenAI 协议按纯文本读取的扩展名（txt/md 及常见代码、配置、表格文本） */
+export const OPENAI_TEXT_EXTS = new Set([
+  'txt', 'md', 'markdown', 'csv', 'tsv', 'json', 'json5', 'jsonl', 'log',
+  'yaml', 'yml', 'toml', 'ini', 'conf', 'cfg', 'properties', 'env',
+  'xml', 'html', 'htm', 'css', 'scss', 'less', 'sass',
+  'js', 'jsx', 'cjs', 'mjs', 'ts', 'tsx', 'vue', 'svelte',
+  'py', 'pyw', 'java', 'c', 'h', 'cpp', 'cxx', 'cc', 'hpp', 'hxx',
+  'cs', 'go', 'rs', 'rb', 'php', 'pl', 'pm', 'lua', 'r', 'dart',
+  'kt', 'kts', 'swift', 'scala', 'scm', 'clj', 'cljs', 'hs', 'erl', 'ex', 'exs',
+  'sh', 'bash', 'zsh', 'fish', 'bat', 'cmd', 'ps1', 'sql', 'graphql', 'gql',
+  'proto', 'gradle', 'mk', 'cmake', 'tex', 'rst', 'adoc', 'asciidoc', 'srt', 'vtt',
+  'wxml', 'wxss', 'axml', 'acss', 'sjs', 'qml', 'qss',
+  'gitignore', 'gitkeep', 'gitmodules', 'vim',
+])
+
+/** OpenAI 协议下的文件选择器：只列图片和文本文件 */
+export const OPENAI_ACCEPT = [
+  ...OPENAI_IMAGE_EXTS,
+  ...OPENAI_TEXT_EXTS,
+].map((ext) => `.${ext}`).join(',')
+
+export const isOpenAITextName = (name: string, mimeType = '') =>
+  OPENAI_TEXT_EXTS.has(getFileExt(name)) || mimeType.startsWith('text/')
+
+export const isOpenAIImageName = (name: string, mimeType = '') =>
+  OPENAI_IMAGE_EXTS.has(getFileExt(name)) && (!mimeType || mimeType.startsWith('image/'))
+
+/** OpenAI 协议能不能收这个文件：常见位图 + 可读取为 UTF-8 的文本文件 */
+export const isOpenAIAttachmentSupported = (file: File) => {
+  const mimeType = resolveMimeType(file)
+  return isOpenAIImageName(file.name, mimeType) || isOpenAITextName(file.name, mimeType)
+}
 /** 单文件大小上限与 Files API 一致 */
 export const MAX_SIZE_MB = 64
 /** 按 user_data 上传的文件（纯文本、代码、表格、电子书）原文件上限更小 */
@@ -47,9 +83,16 @@ const getMaxSizeMB = (file: File) =>
     : MAX_SIZE_MB
 
 /** 添加前校验：格式 → 大小 → 数量，任一不满足即整批不添加 */
-export const validateFiles = (files: File[], currentCount: number): TranslationMessage | null => {
+export const validateFiles = (
+  files: File[],
+  currentCount: number,
+  openAI = false
+): TranslationMessage | null => {
   if (files.some((file) => !isAcceptedExt(file.name))) {
     return { key: 'uploadUnsupportedFormat' }
+  }
+  if (openAI && files.some((file) => !isOpenAIAttachmentSupported(file))) {
+    return { key: 'uploadUnsupportedOpenAIFormat' }
   }
   const oversized = files.find((file) => file.size > getMaxSizeMB(file) * 1024 * 1024)
   if (oversized) {
@@ -151,6 +194,8 @@ const enqueueUpload = (
  */
 export type UploadTask =
   | { status: 'uploading' }
+  /** OpenAI 协议附件只保留本地原件，不需要 DeepSeek Files API */
+  | { status: 'local' }
   | { status: 'done'; serverId: string }
   | { status: 'error'; error: TranslationMessage; retryable: boolean }
 
@@ -164,6 +209,9 @@ const setTask = (id: string, task: UploadTask | null) =>
       ? { ...state.tasks, [id]: task }
       : Object.fromEntries(Object.entries(state.tasks).filter(([key]) => key !== id)),
   }))
+
+/** 标记为仅本地附件：OpenAI 协议下选中文件即可发送，不上传 Files API。 */
+export const markAttachmentLocal = (id: string) => setTask(id, { status: 'local' })
 
 const pending = new Map<string, { promise: Promise<string>; controller: AbortController }>()
 

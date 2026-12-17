@@ -10,6 +10,7 @@ import { IconCheckOutline16, IconCopyOutline16 } from '../base/icons.js'
 import { showToast } from '../base/toastState.js'
 import { copyText } from '../../utils/clipboard.js'
 import { MermaidDiagram } from './MermaidDiagram.js'
+import { StreamFadeText } from './StreamFadeText.js'
 import styles from './CodeBlock.module.css'
 
 /** 代码块标题栏：左侧语言名，右侧复制 */
@@ -100,9 +101,13 @@ export const CodeBlock = memo(function CodeBlock({
     }
   }, [lang, loaded, rerender])
   const renderedHtml = useMemo(() => {
+    // 流式阶段代码块每帧都在增长，跳过 Prism 语法着色（O(n²)），结束后再高亮一次。
+    if (loading) {
+      return ''
+    }
     const name = lang !== null && loaded ? lang : 'plaintext'
     return Prism.highlight(code, Prism.languages[name], name)
-  }, [code, lang, loaded])
+  }, [code, lang, loaded, loading])
   return (
     <div className="md-code-block">
       <div className="md-code-block-banner">
@@ -115,6 +120,10 @@ export const CodeBlock = memo(function CodeBlock({
       </div>
       {isMermaid && showDiagram ? (
         <MermaidDiagram code={code} loading={loading} />
+      ) : loading ? (
+        <pre>
+          <StreamFadeText text={code} />
+        </pre>
       ) : (
         <pre dangerouslySetInnerHTML={{ __html: renderedHtml }}></pre>
       )}

@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { memo } from 'react'
+import { memo, useState } from 'react'
 import { useTranslate } from '../../i18n/index.js'
 import { useUploads, type UploadTask } from '../../services/attachments.js'
 import type { DraftAttachment } from '../../services/chat/drafts.js'
@@ -7,6 +7,7 @@ import { IconCloseFill14, IconRefreshOutline16 } from '../base/icons.js'
 import { Tooltip } from '../base/Tooltip.js'
 import { FileCard } from '../files/FileCard.js'
 import { useFileView } from '../files/useFileView.js'
+import { ImageLightbox } from '../messages/ImageLightbox.js'
 import styles from './ChatInput.module.css'
 
 const UPLOADING: UploadTask = { status: 'uploading' }
@@ -50,8 +51,15 @@ const AttachmentItem = ({
 }) => {
   const t = useTranslate()
   const { image, url, link } = useFileView(item.file, item.file.name)
+  const [viewer, setViewer] = useState<{
+    top: number
+    left: number
+    width: number
+    height: number
+  } | null>(null)
   const task = useUploads((state) => state.tasks[item.id] ?? UPLOADING)
-  const status = task.status
+  // OpenAI 协议附件只保留本地原件，UI 按“已完成”展示
+  const status = task.status === 'local' ? 'done' : task.status
   const error = task.status === 'error' ? t(task.error.key, task.error.params) : undefined
   // 过大、格式不支持等重试无效的失败只提示原因，需删除后再发送
   const retry = task.status === 'error' && task.retryable ? onRetry : undefined
@@ -64,8 +72,30 @@ const AttachmentItem = ({
     <div
       className={clsx(styles.attachment, failed && styles.attachmentFailed)}
       title={error ?? item.file.name}
+      onClick={(event) => {
+        // 草稿图片始终看本地原件；上传中/失败时也能放大，按钮区域不触发。
+        // 查看器是 portal，事件会沿 React 树冒泡回来；用 DOM contains 把它的点击排除。
+        if (
+          !url ||
+          !event.currentTarget.contains(event.target as Node) ||
+          (event.target as HTMLElement).closest('button, a')
+        ) {
+          return
+        }
+        const imageEl = event.currentTarget.querySelector('img')
+        if (!imageEl) {
+          return
+        }
+        const rect = imageEl.getBoundingClientRect()
+        setViewer({
+          top: rect.top,
+          left: rect.left,
+          width: rect.width,
+          height: rect.height,
+        })
+      }}
     >
-      {link && status === 'done' ? <a {...link}>{preview}</a> : preview}
+      {preview}
       {status === 'uploading' ? <div className={styles.uploading} /> : null}
       {failed && retry ? (
         <Tooltip content={retryLabel}>
@@ -88,6 +118,14 @@ const AttachmentItem = ({
       >
         <IconCloseFill14 />
       </button>
+      {viewer && url ? (
+        <ImageLightbox
+          src={url}
+          alt={item.file.name}
+          origin={viewer}
+          onClose={() => setViewer(null)}
+        />
+      ) : null}
     </div>
   ) : (
     <FileCard
