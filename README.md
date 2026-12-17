@@ -1,5 +1,14 @@
 # DS Chat
 
+<p align="center">
+  <a href="https://github.com/FridayKoi/chat-demo-Uncensored-Android-Web-Windows/releases"><img alt="Android primary" src="https://img.shields.io/badge/Android-primary-3DDC84?style=for-the-badge&logo=android&logoColor=white" /></a>
+  <img alt="Web secondary" src="https://img.shields.io/badge/Web-secondary-4B6CEF?style=for-the-badge&logo=googlechrome&logoColor=white" />
+  <img alt="Windows secondary" src="https://img.shields.io/badge/Windows-secondary-0078D6?style=for-the-badge&logo=windows11&logoColor=white" />
+  <a href="https://github.com/FridayKoi/chat-demo-Uncensored-Android-Web-Windows/blob/main/LICENSE"><img alt="License MIT" src="https://img.shields.io/badge/License-MIT-yellow?style=for-the-badge" /></a>
+  <a href="https://github.com/FridayKoi/chat-demo-Uncensored-Android-Web-Windows"><img alt="Uncensored prompt controlled" src="https://img.shields.io/badge/Uncensored-prompt_controlled-db2777?style=for-the-badge" /></a>
+  <a href="https://github.com/FridayKoi/chat-demo-Uncensored-Android-Web-Windows/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/FridayKoi/chat-demo-Uncensored-Android-Web-Windows?style=for-the-badge&label=release" /></a>
+</p>
+
 基于 DeepSeek 官方开源项目 [chat-demo](https://github.com/deepseek-ai/chat-demo) 修改而来的非官方开源聊天客户端：**Android 端为主**，Web 与 Windows（Electron 壳）为附带适配，尽可能对齐 DeepSeek 官方 App 的简洁风格。
 
 > 非官方项目，与 DeepSeek（深度求索）无关联，也未获其背书。内容由 AI 生成，请仔细甄别并合规使用。
