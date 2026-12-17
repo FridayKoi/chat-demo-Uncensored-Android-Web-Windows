@@ -33,20 +33,23 @@
 
 ## 项目结构
 
-```text
-.
-├── src/                  # Web 前端源码（沿用 chat-demo 结构）
-├── package.json          # Web 构建与依赖
-├── android/              # Android 原生壳（主力端）
-│   ├── app/              # Android 应用模块
-│   └── README.md         # Android 开发与改动说明
-├── desktop/              # Windows Electron 桌面壳（附带）
-│   └── README.md         # 桌面壳构建与打包说明
-├── PRIVACY.md            # 隐私政策
-├── DISCLAIMER.md         # 免责声明
-├── NOTICE                # 上游与第三方署名
-└── LICENSE               # MIT License
-```
+| 路径 | 说明 |
+| --- | --- |
+| `src/` | Web 前端源码（沿用 chat-demo 结构）；详见 [src/README.md](src/README.md) |
+| `src/app/` | 应用入口、主题、视口、关于页链接配置（`appInfo.ts`） |
+| `src/components/` | 聊天、输入框、消息、设置、侧栏、Markdown 等界面组件 |
+| `src/services/` | API 客户端（多协议/思考参数）、聊天存储、导入导出、语音、附件等 |
+| `src/i18n/` | 简体中文 / English 文案 |
+| `src/assets/` | Logo 图片 |
+| `package.json` / `rspack.config.ts` | Web 构建与依赖配置 |
+| `android/` | Android 原生 WebView 壳工程（主力端）；详见 [android/README.md](android/README.md) |
+| `android/app/src/main/assets/public/` | 已同步的 Web 构建产物，直接供 Android 打包 |
+| `desktop/` | Windows Electron 桌面壳（附带）；详见 [desktop/README.md](desktop/README.md) |
+| `desktop/build/` | 桌面图标资源（`icon-src.png` / `icon.ico`） |
+| `PRIVACY.md` | 隐私政策 |
+| `DISCLAIMER.md` | 免责声明 |
+| `NOTICE` | 上游与第三方署名 |
+| `LICENSE` | MIT License |
 
 `android/app/src/main/assets/public/` 内已同步一份 Web 构建产物，直接用 Android Studio 打开 `android/` 即可构建；修改 Web 源码后需要重新构建并同步。
 
