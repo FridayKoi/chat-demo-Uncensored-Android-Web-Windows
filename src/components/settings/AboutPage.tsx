@@ -51,6 +51,23 @@ const AboutEntry = ({
   </button>
 )
 
+/** 把引流关键词（无审查 / 越狱 / 破甲）渲染成渐变流动高亮。 */
+const HIGHLIGHT_WORDS = /(无审查版?|越狱|破甲|uncensored|jailbreak|prompt-breaking)/gi
+
+const HighlightKeywords = ({ text }: { text: string }) => (
+  <>
+    {text.split(HIGHLIGHT_WORDS).map((part, index) =>
+      index % 2 === 1 ? (
+        <span key={index} className={styles.highlight}>
+          {part}
+        </span>
+      ) : (
+        part
+      )
+    )}
+  </>
+)
+
 /** 设置 → 关于本应用：应用信息、链接、隐私与免责声明入口。 */
 export const AboutPage = () => {
   const t = useTranslate()
@@ -113,7 +130,9 @@ export const AboutPage = () => {
       <section className={styles.section}>
         <div className={styles.sectionTitle}>{t('settingsAboutIntroTitle')}</div>
         <div className={styles.card}>
-          <p className={styles.text}>{t('settingsAboutIntroBody')}</p>
+          <p className={styles.text}>
+            <HighlightKeywords text={t('settingsAboutIntroBody')} />
+          </p>
         </div>
       </section>
 

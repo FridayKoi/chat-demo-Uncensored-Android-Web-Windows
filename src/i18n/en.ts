@@ -422,7 +422,7 @@ export const en = {
   settingsAboutChipPlatforms: 'Android · Windows · Web',
   settingsAboutIntroTitle: 'About',
   settingsAboutIntroBody:
-    "Based on DeepSeek's open-source chat-demo project, keeping the clean official-style interface and aligning as closely as possible with the official DeepSeek app. Supports Android, Web and Windows. The app itself is uncensored: content moderation is determined by the provider you configure. Prompts are fully customizable, including jailbreak prompts, but this project does not provide jailbreak prompts.",
+    "Based on DeepSeek's open-source chat-demo project, keeping the clean official-style interface and aligning as closely as possible with the official DeepSeek app. Supports Android, Web and Windows. The app itself is uncensored: content moderation is determined by the provider you configure. Prompts are fully customizable, including jailbreak and prompt-breaking prompts, but this project does not provide jailbreak or prompt-breaking prompts.",
   settingsAboutPlatformsTitle: 'Platform support',
   settingsAboutPlatformsBody:
     'Android is the primary platform for this project. Web and Windows (Electron shell) are incidental adaptations and may have noticeable issues that are not always fixed promptly.',

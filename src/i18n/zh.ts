@@ -399,7 +399,7 @@ export const zh = {
   settingsAboutChipPlatforms: 'Android · Windows · Web',
   settingsAboutIntroTitle: '应用介绍',
   settingsAboutIntroBody:
-    '基于 DeepSeek 官方开源项目 chat-demo 修改而来，保留简洁的官方风格页面，尽可能对齐 DeepSeek 官方 App，支持 Android、Web、Windows。应用本身为无审查版，审查内容均由你自己配置的服务商决定；提示词完全可自定义，包含越狱提示词，但本项目不提供越狱提示词。',
+    '基于 DeepSeek 官方开源项目 chat-demo 修改而来，保留简洁的官方风格页面，尽可能对齐 DeepSeek 官方 App，支持 Android、Web、Windows。应用本身为无审查版，审查内容均由你自己配置的服务商决定；提示词完全可自定义，包含越狱、破甲提示词，但本项目不提供越狱、破甲提示词。',
   settingsAboutPlatformsTitle: '平台支持',
   settingsAboutPlatformsBody:
     '本项目以 Android 端为主进行开发和维护；Web 与 Windows（Electron 壳）只是顺带适配，可能存在较明显的问题且不一定能及时处理。',

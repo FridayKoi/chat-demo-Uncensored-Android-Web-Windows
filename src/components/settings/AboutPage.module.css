@@ -116,6 +116,32 @@
   line-height: 21px;
 }
 
+.highlight {
+  display: inline;
+  background: linear-gradient(90deg, #4b6cef, #8b5cf6, #db2777, #4b6cef);
+  background-size: 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  font-weight: 600;
+  animation: aboutHighlightShift 6s linear infinite;
+}
+
+@keyframes aboutHighlightShift {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 300% 50%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .highlight {
+    animation: none;
+  }
+}
+
 .bullets {
   display: flex;
   flex-direction: column;
