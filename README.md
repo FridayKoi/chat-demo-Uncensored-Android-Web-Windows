@@ -4,6 +4,8 @@
 
 > 非官方项目，与 DeepSeek（深度求索）无关联，也未获其背书。内容由 AI 生成，请仔细甄别并合规使用。
 
+如果这个项目对你有帮助，欢迎到 GitHub 点个 [Star ⭐](https://github.com/FridayKoi/chat-demo-Uncensored-Android-Web-Windows)。
+
 ## 平台支持
 
 | 平台 | 支持程度 | 说明 |
@@ -46,6 +48,7 @@
 | `android/app/src/main/assets/public/` | 已同步的 Web 构建产物，直接供 Android 打包 |
 | `desktop/` | Windows Electron 桌面壳（附带）；详见 [desktop/README.md](desktop/README.md) |
 | `desktop/build/` | 桌面图标资源（`icon-src.png` / `icon.ico`） |
+| `update.json` | 关于页「检查更新」读取的版本清单；发新版时更新 `versionCode` 和下载/发布链接 |
 | `PRIVACY.md` | 隐私政策 |
 | `DISCLAIMER.md` | 免责声明 |
 | `NOTICE` | 上游与第三方署名 |

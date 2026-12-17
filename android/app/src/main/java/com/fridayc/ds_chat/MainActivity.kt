@@ -478,6 +478,17 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface
         fun getVersion(): String = appVersionName
 
+        /** 检查更新用：返回 APK 的 versionCode。 */
+        @JavascriptInterface
+        fun getVersionCode(): Int {
+            return try {
+                @Suppress("DEPRECATION")
+                packageManager.getPackageInfo(packageName, 0).versionCode
+            } catch (_: Exception) {
+                0
+            }
+        }
+
         /** 预测性返回：页面同步当前返回是否有可预览的动画（"none" 表示没有）。 */
         @JavascriptInterface
         fun setBackPreview(mode: String) {

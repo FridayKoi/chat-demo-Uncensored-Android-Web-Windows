@@ -12,7 +12,7 @@ export const UPSTREAM_REPO = 'https://github.com/deepseek-ai/chat-demo'
 export const AUTHOR_URL = 'https://github.com/FridayKoi'
 
 type NativeHost = {
-  DSChatNative?: { getVersion?: () => string }
+  DSChatNative?: { getVersion?: () => string; getVersionCode?: () => number | string }
 }
 
 /**
@@ -42,6 +42,25 @@ export const getAppVersion = (): string => {
       ?.getAttribute('content')
       ?.trim() ?? ''
   )
+}
+
+/**
+ * Android versionCode（用于检查更新）；网页与桌面壳没有原生 versionCode，返回 0。
+ */
+export const getAppVersionCode = (): number => {
+  if (typeof window === 'undefined') {
+    return 0
+  }
+  const native = (window as Window & NativeHost).DSChatNative
+  if (typeof native?.getVersionCode !== 'function') {
+    return 0
+  }
+  try {
+    const code = Number(native.getVersionCode())
+    return Number.isFinite(code) && code > 0 ? code : 0
+  } catch {
+    return 0
+  }
 }
 
 const repo = GITHUB_REPO.replace(/\/+$/, '')

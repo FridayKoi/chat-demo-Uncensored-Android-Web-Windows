@@ -1,5 +1,7 @@
+import { useState } from 'react'
 import whaleUrl from '../../assets/logo.png'
-import { aboutLinks, AUTHOR_URL, getAppVersion, UPSTREAM_REPO } from '../../app/appInfo.js'
+import { aboutLinks, AUTHOR_URL, getAppVersion, getAppVersionCode, UPSTREAM_REPO } from '../../app/appInfo.js'
+import { checkForUpdate } from '../../services/update.js'
 import { useTranslate } from '../../i18n/index.js'
 import { IconChevronRightOutline14, IconRightUpOutline14 } from '../base/icons.js'
 import { setSettingsPage } from './settingsDialogState.js'
@@ -53,6 +55,42 @@ const AboutEntry = ({
 export const AboutPage = () => {
   const t = useTranslate()
   const version = getAppVersion()
+  const [updateStatus, setUpdateStatus] = useState<
+    'idle' | 'checking' | 'latest' | 'available' | 'error'
+  >('idle')
+  const [updateVersion, setUpdateVersion] = useState('')
+  const canCheckUpdate = aboutLinks !== null && getAppVersionCode() > 0
+  const updateDescription =
+    updateStatus === 'checking'
+      ? t('settingsAboutCheckingUpdate')
+      : updateStatus === 'latest'
+        ? t('settingsAboutUpToDate', { version })
+        : updateStatus === 'available'
+          ? t('settingsAboutUpdateAvailable', { version: updateVersion })
+          : updateStatus === 'error'
+            ? t('settingsAboutUpdateFailed')
+            : t('settingsAboutCheckUpdateDesc', { version })
+
+  const checkUpdate = async () => {
+    if (updateStatus === 'checking') {
+      return
+    }
+    setUpdateStatus('checking')
+    const result = await checkForUpdate()
+    if (result.status === 'available') {
+      const nextVersion =
+        result.manifest.versionName || String(result.manifest.versionCode ?? '')
+      setUpdateVersion(nextVersion)
+      setUpdateStatus('available')
+      const url =
+        result.manifest.releaseUrl || result.manifest.apkUrl || aboutLinks?.releases
+      if (url) {
+        openExternal(url)
+      }
+      return
+    }
+    setUpdateStatus(result.status === 'latest' ? 'latest' : 'error')
+  }
 
   return (
     <div className={styles.page}>
@@ -105,6 +143,19 @@ export const AboutPage = () => {
         </div>
         <p className={styles.note}>{t('settingsAboutLicenseNote')}</p>
       </section>
+
+      {canCheckUpdate ? (
+        <section className={styles.section}>
+          <div className={styles.sectionTitle}>{t('settingsAboutUpdateSection')}</div>
+          <div className={styles.card}>
+            <AboutEntry
+              label={t('settingsAboutCheckUpdate')}
+              description={updateDescription}
+              onClick={() => void checkUpdate()}
+            />
+          </div>
+        </section>
+      ) : null}
 
       <section className={styles.section}>
         <div className={styles.sectionTitle}>{t('settingsAboutPoliciesTitle')}</div>
