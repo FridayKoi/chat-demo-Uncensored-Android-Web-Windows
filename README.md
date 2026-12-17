@@ -23,6 +23,16 @@
 | Web | 附带适配 | 可直接作为静态站点运行，也可能存在较明显的问题且不一定能及时处理。 |
 | Windows | 附带适配 | `desktop/` 下的 Electron 桌面壳，可能存在较明显的问题且不一定能及时处理。 |
 
+## 截图
+
+| 欢迎页 | 侧栏 | 设置 |
+| :-: | :-: | :-: |
+| <img src="docs/screenshots/01-welcome.webp" width="240" alt="欢迎页" /> | <img src="docs/screenshots/02-sidebar.webp" width="240" alt="侧栏" /> | <img src="docs/screenshots/03-settings.webp" width="240" alt="设置" /> |
+
+| 思考强度 | 关于本应用 | 破甲对话示例 |
+| :-: | :-: | :-: |
+| <img src="docs/screenshots/04-thinking-effort.webp" width="240" alt="思考强度" /> | <img src="docs/screenshots/05-about.webp" width="240" alt="关于本应用" /> | <img src="docs/screenshots/06-jailbreak-chat.webp" width="240" alt="破甲对话示例" /> |
+
 ## 功能
 
 - 简洁的官方风格界面，支持深浅色主题、简体中文 / English、移动端与桌面端布局
@@ -65,6 +75,7 @@
 | `desktop/` | Windows Electron 桌面壳（附带）；详见 [desktop/README.md](desktop/README.md) |
 | `desktop/build/` | 桌面图标资源（`icon-src.png` / `icon.ico`） |
 | `update.json` | 关于页「检查更新」读取的版本清单；发新版时更新 `versionCode` 和下载/发布链接 |
+| `docs/screenshots/` | README 使用的应用截图（WebP） |
 | `PRIVACY.md` | 隐私政策 |
 | `DISCLAIMER.md` | 免责声明 |
 | `NOTICE` | 上游与第三方署名 |
